@@ -1,0 +1,603 @@
+% =============================================================
+%  AirWise：空氣品質健康顧問 AI Agent — 期末專題提案
+%  編譯方式：XeLaTeX（Overleaf：Menu → Compiler → XeLaTeX）
+%  需要字型：Noto Serif CJK TC、Noto Sans CJK TC、Noto Sans Mono CJK TC
+%  若無上述字型，可改用 Overleaf 內建的 AR PL UMing TW 等繁中字型
+% =============================================================
+\documentclass[11pt,a4paper]{article}
+
+% ---------- 中文與字型 ----------
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}[BoldFont={Noto Serif CJK TC Bold}]
+\setCJKsansfont{Noto Sans CJK TC}[BoldFont={Noto Sans CJK TC Bold}]
+\setCJKmonofont{Noto Sans Mono CJK TC}
+\xeCJKsetup{CJKspace=true}
+\xeCJKDeclareCharClass{CJK}{"2460 -> "2473}
+\linespread{1.25}
+
+% ---------- 版面 ----------
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\sffamily}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\sffamily}{\thesubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries\sffamily}{}{0em}{}[\quad]
+\setcounter{secnumdepth}{2}
+
+% ---------- 表格、圖、清單 ----------
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{pdflscape}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage[font=small,labelfont=bf]{caption}
+\renewcommand{\figurename}{圖}
+\renewcommand{\tablename}{表}
+\renewcommand{\contentsname}{目錄}
+\renewcommand{\refname}{References}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% ---------- 數學、演算法 ----------
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\floatname{algorithm}{Algorithm}
+\algrenewcommand\alglinenumber[1]{\footnotesize\ifnum#1<10 0\fi#1:}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\newcommand{\kw}[1]{\textbf{#1}}
+
+% ---------- 繪圖 ----------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\definecolor{ink}{HTML}{13233A}
+\definecolor{accent}{HTML}{1F6FB8}
+\definecolor{accentbg}{HTML}{E4EEF8}
+\definecolor{edge}{HTML}{8A9199}
+\definecolor{bad}{HTML}{C0392B}
+
+% ---------- 連結 ----------
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=accent,urlcolor=accent]{hyperref}
+
+% ---------- 常用符號 ----------
+\newcommand{\ugm}{$\mu$g/m$^{3}$}
+
+% =============================================================
+\title{\sffamily\bfseries AirWise：空氣品質健康顧問 AI Agent\\[4pt]\Large 期末專題提案}
+\author{AIoT 課程　第 15 組\\[4pt]
+\normalsize 7115056009 葉冠廷、7115056010 陳泳碩、7115056039 張嘉晏、7115056212 張家誠}
+\date{2026 年 10 月 28 日}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+% =============================================================
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+本專題提出 \textbf{AirWise}，一個結合即時空品資料、氣象預報與台灣官方健康指引的空氣品質健康顧問 AI Agent，能回答「明天早上適不適合帶小孩去公園跑步」這類具體的個人化問題，並附上證據來源。
+
+\paragraph{A. Attention Getter（動機）}
+State of Global Air 2025 報告指出，2023 年全球有 790 萬人死亡與空氣污染相關，約占全球死亡的八分之一，其中 490 萬人歸因於戶外 PM2.5。台灣方面，環境部統計 2025 年全國 PM2.5 年平均濃度已降至 12.6~\ugm，但氣候變遷造成大氣擴散條件轉差，臭氧改善更加困難；同時環境部正將 PM2.5 年均標準由 15 加嚴至 12~\ugm。空品「平均變好」，但個人在特定時間、地點、活動下的風險仍高度不均。
+
+\paragraph{B. But（挑戰）}
+現有空品 App 多只顯示 AQI 數值與顏色，使用者必須自己把數字翻譯成行動；近年的 LLM 空品系統（如 Instructor-Worker 架構、MCP 介面）多聚焦於資料查詢或摘要，缺乏「未來時段預測 + 個人敏感度 + 活動強度」的整合推理，而且 LLM 在健康建議上可能產生幻覺。
+
+\paragraph{C. Cure（解法）}
+本專題提出一個新的 \textbf{Domain AI Agent — AirWise}，以 Planner Agent 拆解使用者問題，呼叫資料工具取得空品與氣象資料，以預測模型推估目標時段 AQI，再以台灣環境部 AQI 活動建議為規則庫進行決策，最後由 LLM 以自然語言解釋並附上依據。
+
+\paragraph{D. Development（方法）}
+資料來源為環境部資料開放平臺 AQI API（aqx\_p\_432）與中央氣象署鄉鎮天氣預報 API；分析方法包含時間序列預測（Baseline：持續法、XGBoost、LSTM）；領域知識以結構化規則（AQI 六級 $\times$ 族群 $\times$ 活動強度）與 RAG 文件庫（官方指引）兩層整合；LLM 透過 Tool Calling 呼叫上述工具。
+
+\paragraph{E. Experiments（評估）}
+以台中市測站 2023--2025 歷史資料評估 1--24 小時 AQI 預測（MAE、RMSE、類別準確率）；以 50 題情境問答集比較三種系統：純 LLM、LLM + 即時資料、AirWise 完整版，評估建議與官方指引一致率、幻覺率與引用正確率；並以線上問卷（Google 表單）收集使用者對 AirWise 與現有 App 的偏好與決策信心。
+
+\paragraph{F. Expected Outcomes（預期成果）}
+預期 AirWise 的建議與官方指引一致率高於純 LLM Baseline，幻覺率顯著降低，且預測模型在短時段 AQI 類別判斷上優於持續法 Baseline。以上為預期，實際結果待實驗驗證。
+
+\newpage
+\tableofcontents
+\newpage
+
+% =============================================================
+\section{Introduction}
+
+這個專題值得做，因為空污仍是全球最大的環境死因，而一般人手上只有「數字」，沒有「決策」。
+
+\paragraph{A. Attention Getter}
+\begin{itemize}
+  \item 2023 年全球 790 萬人死亡與空污相關，空污是僅次於高血壓的第二大早死風險因子；空污相關死亡有 86\% 來自非傳染性疾病，包含二分之一的 COPD 死亡與四分之一的心臟病死亡~\cite{r1}。
+  \item 台灣 2025 年全國 PM2.5 年平均降至 12.6~\ugm（2019 年為 16.2），但環境部也指出弱風時數增加、擴散條件轉差，臭氧改善更困難~\cite{r2}。
+  \item 環境部預告將 PM2.5 年均標準由 15 加嚴至 12~\ugm，環團則主張應降到 10 甚至 9~\cite{r3}。空品標準本身仍在爭論中，代表「安全」的界線並不明確。
+\end{itemize}
+
+\paragraph{B. Background}
+\begin{itemize}
+  \item \textbf{應用領域}：環境健康與個人化健康決策。
+  \item \textbf{使用者}：敏感族群（氣喘、心血管疾病、長者、孩童家長）、戶外運動者、學校與幼兒園老師。
+  \item \textbf{技術背景}：台灣環境部提供 AQI 開放資料 API~\cite{r4}，中央氣象署提供鄉鎮逐時天氣預報 API~\cite{r5}；LLM 已能透過 Tool Calling 呼叫外部工具與資料。
+\end{itemize}
+
+\paragraph{C. Problem}
+使用者真正的問題不是「現在 AQI 多少」，而是「\textbf{我（某種族群）在某時段做某件事（某種強度）安不安全，該怎麼調整}」。這需要三件事同時成立：未來時段的空品推估、個人敏感度判斷、官方指引的正確套用。
+
+\paragraph{D. Existing Limitations}
+\begin{enumerate}
+  \item \textbf{只給數字不給行動}：多數 App 顯示 AQI 與顏色，轉換成行動要靠使用者自己解讀。
+  \item \textbf{只看現在不看未來}：活動多半是計畫好的，但即時值無法代表數小時後的狀況。
+  \item \textbf{一體適用}：同一個 AQI 對健康成人和氣喘兒童的意義不同，現有系統多不區分。
+  \item \textbf{LLM 幻覺風險}：直接問 LLM 會得到看似合理但沒有資料依據的建議；已有研究指出幻覺限制了 LLM 在安全關鍵領域的可靠性~\cite{r7}。
+\end{enumerate}
+
+\paragraph{E. Innovation}
+\begin{itemize}
+  \item \textbf{Rule-grounded LLM}：決策由官方 AQI 活動建議轉成的規則引擎產生，LLM 只負責理解問題與解釋結果，而不是「自己想答案」。
+  \item \textbf{預測 + 決策整合}：將時間序列預測與健康規則串在同一個 Agent 流程中，並把預測不確定性納入決策（不確定時採保守建議）。
+  \item \textbf{在地化}：使用台灣環境部 AQI 分級與活動建議，而非直接套用美國或 WHO 標準。
+  \item \textbf{可追溯}：每個建議附上資料時間、測站、規則條目與文件來源。
+\end{itemize}
+
+\paragraph{F. Contributions}
+\begin{enumerate}
+  \item 設計並實作一個整合空品資料、預測模型與台灣健康指引的 Domain AI Agent。
+  \item 建立一套「AQI 等級 $\times$ 族群 $\times$ 活動強度」的結構化規則庫，可被其他系統重用。
+  \item 建立 50 題台灣情境的空品健康問答評測集，可用來比較不同 LLM 系統。
+  \item 實證比較純 LLM、LLM + 資料、AirWise 完整版在一致率、幻覺率上的差異。
+\end{enumerate}
+
+% =============================================================
+\section{Related Work}
+
+現有研究分成兩條線：AI 端擅長「查資料、做預測、做摘要」，領域端擅長「定義什麼是安全」，但兩者很少被接在同一個可驗證的決策流程中。
+
+\subsection{AI Technology}
+\begin{itemize}
+  \item \textbf{LLM 多代理人空品分析}：Gao et al. 以 Instructor-Worker 多代理人架構串接 Google Maps 空品 API，在 2025 年洛杉磯野火案例中產生健康建議並與官方警示比對~\cite{r6}。
+  \item \textbf{LLM + 即時感測資料介面}：Pan \& Nipu 以 Model Context Protocol 將即時感測資料接到 LLM 對話介面，以資料錨定降低幻覺~\cite{r7}。
+  \item \textbf{多模態空品預測}：有研究以天空影像搭配 CNN 與視覺語言模型預測空品並產生視覺化說明，指出既有研究多半只做預測或只做溝通，兩者重疊很少~\cite{r8}。
+  \item \textbf{LLM 在地化警示}：EnQyMo 以 IoT 中介軟體處理室內空品感測資料，並以代理式流程產生針對使用者的健康警示~\cite{r9}。
+  \item \textbf{Prompt 前處理對 LLM 判斷的影響}：2026 年研究比較原始數值、含門檻描述、狀態摘要三種提示格式，評估本地與雲端 LLM 判斷空品的準確度~\cite{r10}。這直接支持本專題「先由規則算出等級，再交給 LLM」的設計。
+  \item \textbf{RAG 環境治理框架}：EnvSentry 結合推理引擎與向量知識庫做 RAG，在空品預報任務上讓非專家與專家預報一致率超過 85\%~\cite{r11}。
+  \item \textbf{PM2.5 深度學習預測（台灣）}：Kow \& Kow 以微調 Transformer 預測台灣 PM2.5~\cite{r12}；Chuang \& Lin 比較 LSTM+CNN、PatchTST、iTransformer，後兩者 $R^2$ 約 0.86~\cite{r13}。
+  \item \textbf{RAG 空品通報}：AirAwareTX 以 LLM 摘要德州排放事件報告，並以化學品文件做 RAG 聊天機器人~\cite{r14}。
+\end{itemize}
+
+\subsection{Domain Know-how}
+\begin{itemize}
+  \item \textbf{健康負擔}：空污相關死亡集中於長者與慢性病患者；60 歲以上族群的空污死亡有 95\% 來自非傳染性疾病~\cite{r1}。
+  \item \textbf{台灣 AQI 制度}：AQI 分為 0--50 良好到 301--500 危害六級，各級對一般民眾與敏感族群有不同活動建議；例如橘色時敏感族群應減少戶外活動，紫色時學校應停止戶外活動~\cite{r15}。
+  \item \textbf{國際指引差異}：紐約市衛生局以「劇烈且超過一小時」的活動作為限制依據，把活動強度與時長納入建議~\cite{r16}。
+  \item \textbf{運動效益與空污風險的權衡}：Tainio et al. 估計在全球都市平均 PM2.5（22~\ugm）下，步行與騎車的健康效益遠大於空污風險~\cite{r17}。因此「一律叫人待在室內」不一定是好建議。
+  \item \textbf{行為改變}：AirRater 使用者研究顯示，個人化空品資訊能支持使用者採取保護行為~\cite{r18}。
+  \item \textbf{感測器品質}：低成本 PM2.5 感測器在高濕度下偏差增加，需要校正才能可靠使用~\cite{r19,r20}。
+\end{itemize}
+
+\subsection{Article Summary Table}
+表~\ref{tab:summary}（下頁，橫式）整理 11 篇代表性文獻。
+
+\subsection{Research Gap}
+\begin{description}[leftmargin=0pt]
+  \item[Existing Research $\rightarrow$] AI 研究能查資料、做預測、做摘要；領域研究定義了 AQI 分級、族群差異與運動權衡。
+  \item[Limitations $\rightarrow$] 預測研究不產生建議~\cite{r12,r13}；LLM 系統多查詢「現況」且未區分族群與活動強度~\cite{r6,r7}；LLM 直接判斷數值容易出錯，需要門檻資訊輔助~\cite{r10}。
+  \item[Research Gap $\rightarrow$] 缺少一個把「未來時段預測 + 台灣官方規則 + 個人敏感度 + 可追溯解釋」整合在同一流程、並能量化驗證一致率與幻覺率的 Agent。
+  \item[Our Project] AirWise 以規則引擎產生決策、LLM 負責理解與解釋，並以 50 題在地情境問答集評估。
+\end{description}
+
+% ---------- 橫式文獻摘要表 ----------
+\begin{landscape}
+\begin{table}[p]
+\centering
+\caption{Article Summary Table}
+\label{tab:summary}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}C{0.9cm}C{0.9cm}LLLLLL@{}}
+\toprule
+Ref. & Year & Problem & AI Method & Domain Knowledge & Dataset & Findings & Limitation \\
+\midrule
+\cite{r6} & 2025 & 野火期間空品分析與政策建議 & Instructor-Worker 多代理人 LLM、程式碼生成 & 野火煙霧、健康警示 & Google Maps 空品 API，30 天資料 & LLM 可自動取資料並產生健康建議 & 依賴商業 API；未納入個人敏感度 \\
+\cite{r7} & 2025 & 非專家難以解讀空品數據 & LLM + MCP 工具呼叫 & 室內 PM2.5 健康影響 & 自建 IoT 感測資料 & 以即時資料錨定可降低幻覺 & 以介面為主，無預測與規則推理 \\
+\cite{r8} & 2025 & 以影像推估並預測空品 & CNN + 生成模型 + VLM 控制 & 能見度與污染關係 & 天空影像資料 & 整合預測與視覺化溝通 & 影像方法受天候與光線影響 \\
+\cite{r9} & 2026 & 室內空品健康警示在地化 & LLM 代理式流程 + IoT 中介軟體 & 室內空品暴露風險 & 室內感測器資料 & LLM 能產生針對使用者的警示 & 聚焦室內，未涵蓋戶外活動決策 \\
+\cite{r10} & 2026 & Prompt 表示方式影響 LLM 判斷 & 本地 vs 雲端 LLM、CoT 比較 & 空品與熱舒適門檻 & Tampere 室內資料、Helsinki 等城市戶外資料 & 加入門檻描述的提示能改善判斷 & 僅二元分類，未產生行動建議 \\
+\cite{r11} & 2026 & 環境監測決策效率 & 多引擎 LLM + 向量知識庫 RAG & 水質與空品預報 & 中國環境監測資料 & 非專家與專家預報一致率 $>$85\% & 面向管理者而非一般民眾 \\
+\cite{r12} & 2026 & 台灣 PM2.5 預測準確度 & 微調預訓練 Transformer & 污染物交互作用 & 台灣環境部空品資料 & 優於傳統 Baseline & 只做預測，不產生健康建議 \\
+\cite{r13} & 2026 & 台灣全島 PM2.5 時空預測 & iTransformer、PatchTST、LSTM+CNN & 大尺度氣壓場 & 台灣測站與氣象資料 & 模型 $R^2$ 約 0.86 & 需大量氣象特徵，部署成本高 \\
+\cite{r14} & 2025 & 排放事件資訊難以理解 & LLM 摘要 + RAG 聊天機器人 & 化學品危害資訊 & 德州排放事件報告 & 摘要清楚、可即時通知 & 不涵蓋日常 AQI 與活動建議 \\
+\cite{r1} & 2025 & 全球空污健康負擔 & 無（流行病學估計） & PM2.5、臭氧與疾病關係 & GBD 全球疾病負擔資料 & 2023 年 790 萬人死亡與空污相關 & 國家層級，無法直接用於個人決策 \\
+\cite{r20} & 2025 & 低成本感測器準確度 & 非線性校正模型 & 感測原理、溫濕度影響 & 室內實驗資料 & 校正可改善低成本感測器表現 & 實驗環境有限 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+% =============================================================
+\section{Deep Research}
+
+空品健康領域的專家思考方式可以濃縮成一句話：\textbf{風險 = 濃度 $\times$ 暴露時間 $\times$ 呼吸量 $\times$ 個人敏感度}，而建議必須在「降低暴露」與「保留活動效益」之間取捨。
+
+\subsection*{Q1. 五個核心思維模式}
+\addcontentsline{toc}{subsection}{Q1. 五個核心思維模式}
+
+\begin{table}[H]
+\centering
+\caption{五個核心思維模式與系統設計影響}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}C{0.4cm}>{\raggedright\arraybackslash}p{2.6cm}LLL@{}}
+\toprule
+\# & 思維模式 & 意義 & 證據 & 對系統設計的影響 \\
+\midrule
+1 & 劑量思維：暴露 = 濃度 $\times$ 時間 $\times$ 呼吸量 & 同樣 AQI 下，劇烈運動一小時比散步十分鐘吸入更多污染物 & 紐約市指引以「劇烈且超過一小時」作為限制門檻~\cite{r16} & Agent 必須詢問或推斷活動強度與時長，作為規則輸入 \\
+2 & 族群差異：敏感族群門檻更低 & 長者、孩童、心肺疾病患者在較低 AQI 就受影響 & 台灣 AQI 橘色等級即對敏感族群提出警示~\cite{r15}；60 歲以上空污死亡 95\% 來自慢性病~\cite{r1} & 使用者 Profile 中加入族群標記，規則表分族群給建議 \\
+3 & 權衡思維：不動也有風險 & 運動的健康效益常大於空污風險，只在極高污染下逆轉 & 都市平均 PM2.5 下，步行與騎車效益遠大於風險~\cite{r17} & 建議優先「換時段、降強度、改路線」，而不是一律「取消」 \\
+4 & 預防原則：不確定時保守 & 預測有誤差時，寧可多提醒敏感族群 & 標準持續加嚴，且「安全值」仍有爭論~\cite{r3,r22} & 預測信賴區間跨越等級邊界時，採較高等級的建議 \\
+5 & 時空變異：平均值不代表你 & 全國平均改善不代表每個地點、每個時段都安全 & 2025 年全國年均改善，但擴散條件轉差、臭氧更難改善~\cite{r2} & 使用最近測站與逐時資料，並同時看 PM2.5 與臭氧 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Q2. 三個最重要的專業爭論}
+\addcontentsline{toc}{subsection}{Q2. 三個最重要的專業爭論}
+
+\paragraph{爭論 1：PM2.5 標準應該多嚴？}
+\begin{itemize}
+  \item \textbf{觀點 A（務實分階段）}：環境部主張先由 15 降至 12~\ugm，並以本土研究為依據~\cite{r3,r21}。
+  \item \textbf{觀點 B（向 WHO 看齊）}：環團認為 12 不夠，應降至 10 甚至 9~\cite{r3}。
+  \item \textbf{Evidence}：本土研究顯示降至 12.5 可增加平均餘命並兼顧減碳效益~\cite{r21}。
+  \item \textbf{Consensus}：方向一致要加嚴；環境部後續改為三階段（12 $\rightarrow$ 10 $\rightarrow$ 5）\cite{r22}。
+  \item \textbf{Unresolved}：第二、三階段沒有時程；低濃度下是否存在安全門檻仍未定論。
+  \item \textbf{系統影響}：AirWise 以台灣官方 AQI 為主規則，並另外標示 WHO 指引作為參考。
+\end{itemize}
+
+\paragraph{爭論 2：空污日該不該運動？}
+\begin{itemize}
+  \item \textbf{觀點 A（運動優先）}：長期而言運動效益多半大於空污風險~\cite{r17}。
+  \item \textbf{觀點 B（減少暴露）}：官方指引在橘色以上建議敏感族群減少戶外活動~\cite{r15}。
+  \item \textbf{Evidence}：Tainio 的模型處理的是長期平均；官方指引處理的是短期急性發作風險。
+  \item \textbf{Consensus}：兩者時間尺度不同，並不矛盾：日常持續運動，高污染時段改時間或改室內。
+  \item \textbf{Unresolved}：短時間高強度暴露對特定病患的劑量反應仍缺少個人層級資料。
+  \item \textbf{系統影響}：Agent 給「替代方案」而不是「禁止」。
+\end{itemize}
+
+\paragraph{爭論 3：低成本微型感測器能不能用於個人決策？}
+\begin{itemize}
+  \item \textbf{觀點 A（可用）}：微型感測器提高空間解析度，能補足國家測站的不足，台灣已布建智慧城鄉微型感測網~\cite{r23}。
+  \item \textbf{觀點 B（不可靠）}：多數低成本感測器在高濕度下偏差增加，需校正~\cite{r19,r20}。
+  \item \textbf{Consensus}：可作為輔助與熱點偵測，但不應取代標準測站。
+  \item \textbf{Unresolved}：大規模持續校正的方法與成本。
+  \item \textbf{系統影響}：第一版只用國家測站；微型感測資料列為 Future Work，且需標示資料可信度。
+\end{itemize}
+
+\subsection*{Q3. 十個深度理解問題}
+\addcontentsline{toc}{subsection}{Q3. 十個深度理解問題}
+
+\begin{enumerate}
+  \item \textbf{Why}：為什麼 AQI 取各污染物副指標的最大值，而不是平均？這對「PM2.5 不高但 AQI 偏高」的情況代表什麼？
+  \item \textbf{What-if}：如果 AQI 是 95（黃色）但預測兩小時後升到 130，一位氣喘學生的體育課該怎麼安排？
+  \item \textbf{Trade-off}：一位有心血管疾病的長者，在 AQI 110 的早晨，散步 30 分鐘與完全不出門，哪個風險較大？理由是什麼？
+  \item \textbf{Failure Case}：最近測站在 8 公里外、中間隔著工業區，系統的建議可能怎麼出錯？該如何提示使用者？
+  \item \textbf{Evidence}：「戴口罩就能安心在空污日運動」這個說法需要什麼證據才成立？一般醫用口罩與 N95 的差別是什麼？
+  \item \textbf{Comparison}：PM2.5 與臭氧在一天中的濃度變化有什麼不同？為什麼臭氧問題常在午後出現？
+  \item \textbf{Design Decision}：預測模型給出 AQI $98 \pm 15$，橫跨黃色與橘色邊界，系統應該依哪一級給建議？為什麼？
+  \item \textbf{Real-world Scenario}：秋冬東北季風期間，台中的 PM2.5 為什麼常比北部高？這對預測模型的特徵設計有什麼影響？
+  \item \textbf{Why}：為什麼「全國年平均改善」與「今天我家附近空氣很差」可以同時為真？
+  \item \textbf{Failure Case}：如果 LLM 在沒有呼叫資料工具的情況下回答「今天空氣很好」，系統要用什麼機制偵測並阻止這種回答？
+\end{enumerate}
+
+% =============================================================
+\section{Proposed Scheme}
+
+AirWise 把「理解問題」交給 LLM、把「做決定」交給可驗證的規則與模型，LLM 不直接產生數值或等級判斷。
+
+\subsection{System Architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=edge, line width=0.8pt, rounded corners=4pt, minimum width=4.4cm, minimum height=1.55cm, align=left, inner sep=5pt, text width=4.0cm},
+  hl/.style={box, draw=accent, fill=accentbg, line width=1.4pt},
+  ext/.style={box, dashed},
+  arr/.style={-{Stealth[length=2.4mm]}, draw=edge, line width=0.8pt},
+  lab/.style={font=\footnotesize, text=black!65}
+]
+\def\dx{5.2}
+\def\dy{2.9}
+\node[box] (m1) at (0,0)        {\textbf{① 使用者情境}\\[-1pt]{\footnotesize 家長、運動者\\敏感族群、學校老師}};
+\node[box] (m2) at (\dx,0)      {\textbf{② 問題 + 個人資料}\\[-1pt]{\footnotesize 自然語言問題\\族群、地點、活動強度}};
+\node[box] (m3) at (2*\dx,0)    {\textbf{③ Planner（LLM）}\\[-1pt]{\footnotesize 解析意圖、拆解子任務\\選擇工具；缺資訊時反問}};
+\node[box] (m4) at (0,-\dy)     {\textbf{④ 資料取得}\\[-1pt]{\footnotesize 最近測站即時 AQI\\逐時天氣預報、快取}};
+\node[box] (m5) at (\dx,-\dy)   {\textbf{⑤ 分析引擎}\\[-1pt]{\footnotesize 預測目標時段 AQI\\附信賴區間與趨勢}};
+\node[hl]  (m6) at (2*\dx,-\dy) {\textbf{⑥ 領域知識整合}\\[-1pt]{\footnotesize 規則：等級 $\times$ 族群 $\times$ 強度\\RAG：官方健康指引文件}};
+\node[ext] (src) at (0,-2*\dy)  {\textbf{外部資料來源}\\[-1pt]{\footnotesize 環境部 AQI API\\氣象署 F-D0047 API}};
+\node[box] (m7) at (\dx,-2*\dy) {\textbf{⑦ 決策與建議}\\[-1pt]{\footnotesize 預防原則、替代時段\\降強度或改到室內}};
+\node[box] (m8) at (2*\dx,-2*\dy) {\textbf{⑧ 輸出與互動}\\[-1pt]{\footnotesize 回答 + 測站與資料時間\\規則條目與文件引用}};
+
+\draw[arr] (m1) -- (m2);
+\draw[arr] (m2) -- (m3);
+% Tool Calling 匯流排
+\coordinate (bus) at ($(m3.south)!0.5!(m6.north)$);
+\draw[edge, line width=0.8pt] (m3.south) -- (bus);
+\draw[arr] (bus) -- (m6.north);
+\draw[arr] (bus) -| (m5.north);
+\draw[arr] (bus) -| (m4.north);
+\node[lab, above] at ($(bus -| m5.north)!0.5!(bus -| m4.north)$) {Tool Calling};
+\draw[arr] (m4) -- (m5);
+\draw[arr] (src) -- (m4);
+\draw[arr] (m5) -- (m7);
+\coordinate (rc) at ($(m6.south)!0.5!(m8.north)$);
+\draw[arr] (m6.south) -- (rc) -| ($(m7.north)+(1.2,0)$);
+\node[lab, above left] at (rc) {規則 + 引用};
+\draw[arr] (m7) -- (m8);
+\draw[arr] (m8.south) -- ++(0,-0.55) -| ($(m1.west)+(-0.45,0)$) -- (m1.west);
+\node[lab, below] at ($(m7.south)+(0,-0.55)$) {回答、引用與回饋，進入下一輪提問};
+\end{tikzpicture}
+\caption{AirWise 系統架構（8 個模組）。LLM 只負責理解與解釋，決策來自資料、模型與規則。}
+\label{fig:arch}
+\end{figure}
+
+Planner ③ 以 Tool Calling 呼叫 ④⑤⑥；建議由 ⑦ 依規則與預測合成，⑧ 只把結果與依據轉成自然語言。各模組說明如表~\ref{tab:modules}。
+
+\begin{table}[H]
+\centering
+\caption{系統模組說明}
+\label{tab:modules}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}C{0.6cm}>{\raggedright\arraybackslash}p{3.2cm}LL@{}}
+\toprule
+模組 & 名稱 & 做什麼 & 實作 \\
+\midrule
+① & User / Application Scenario & 使用者情境：家長、運動者、敏感族群、學校老師 & Web 聊天介面（Streamlit）或 LINE Bot \\
+② & Query / Input + User Profile & 自然語言問題 + 個人資料（族群、所在地、常用活動） & 前端表單 + Profile JSON \\
+③ & Planner \& Reasoning Agent & 解析意圖，抽出地點、時段、活動、強度；拆解子任務並決定呼叫哪些工具；缺資訊時反問 & OpenAI API（function calling 實作 Tool Calling） \\
+④ & Data Acquisition / Retrieval & 取得最近測站即時 AQI、歷史資料、逐時天氣預報；快取與資料品質檢查 & 環境部 AQI API~\cite{r4}、中央氣象署 F-D0047 API~\cite{r5}、SQLite 快取 \\
+⑤ & Analytics Engine & 預測目標時段 AQI 與信賴區間；計算趨勢與主要污染物 & Persistence Baseline、XGBoost、LSTM \\
+⑥ & Domain Knowledge Integration & 規則庫：AQI 等級 $\times$ 族群 $\times$ 活動強度 $\rightarrow$ 建議；RAG 文件庫提供引用來源 & YAML 規則表 + 向量資料庫（Chroma）存官方指引 \\
+⑦ & Decision / Recommendation & 套用預防原則合成建議，產生替代方案（換時段、降強度、改室內） & Python 決策函式 \\
+⑧ & Output \& Interaction & 自然語言回答 + 依據（測站、資料時間、規則條目、文件）+ 免責聲明；收集回饋 & LLM 生成 + 回答模板 + 引用檢查 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Flowchart}
+
+缺資訊時反問使用者（人機互動），資料中斷時換測站重試，引用檢查失敗時改用不經 LLM 自由生成的模板回答。完整流程見圖~\ref{fig:flow}。
+
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.86\textheight}{%
+\begin{tikzpicture}[
+  font=\small,
+  stp/.style={draw=edge, line width=0.8pt, rounded corners=4pt, minimum width=5.6cm, minimum height=0.95cm, align=center},
+  side/.style={draw=edge, line width=0.8pt, rounded corners=4pt, minimum width=4.2cm, minimum height=0.95cm, align=center},
+  exc/.style={side, draw=bad, line width=1.4pt},
+  final/.style={stp, draw=accent, fill=accentbg, line width=1.4pt, font=\small\bfseries},
+  dec/.style={draw=edge, line width=0.8pt, diamond, aspect=2.6, inner sep=1pt, align=center},
+  arr/.style={-{Stealth[length=2.4mm]}, draw=edge, line width=0.8pt},
+  yn/.style={font=\footnotesize, text=black!65}
+]
+\def\sx{6.6}
+\node[stp] (s1) at (0,0)      {接收問題與個人資料};
+\node[dec]  (d1) at (0,-2.0)   {必要資訊完整？};
+\node[side] (ask) at (\sx,-2.0) {反問使用者補資訊};
+\node[stp] (s2) at (0,-4.0)   {取得最近測站 AQI 與天氣預報};
+\node[dec]  (d2) at (0,-6.0)   {資料有效且即時？};
+\node[side] (retry) at (\sx,-6.0) {換鄰近測站重試（$\le$2 次）};
+\node[exc]  (ex) at (\sx,-8.0) {例外：暫無資料 + 官方連結};
+\node[dec]  (d3) at (0,-9.6)   {目標時段在未來？};
+\node[side] (now) at (\sx,-9.6) {使用即時 AQI};
+\node[stp] (s3) at (0,-11.6)  {預測 AQI 與信賴區間};
+\node[stp] (s4) at (0,-13.2)  {判定等級（套用預防原則）};
+\node[stp] (s5) at (0,-14.8)  {查規則、RAG 引用、替代時段};
+\node[stp] (s6) at (0,-16.4)  {LLM 依結果與依據生成回答};
+\node[dec]  (d4) at (0,-18.4)  {引用檢查通過？};
+\node[side] (tmpl) at (\sx,-18.4) {改用模板回答};
+\node[final](s7) at (0,-20.4)  {輸出回答、依據，收集回饋};
+
+\draw[arr] (s1) -- (d1);
+\draw[arr] (d1) -- node[yn, above]{否} (ask);
+\draw[arr] (ask.north) |- (s1.east);
+\draw[arr] (d1) -- node[yn, right]{是} (s2);
+\draw[arr] (s2) -- (d2);
+\draw[arr] (d2) -- node[yn, above]{否} (retry);
+\draw[arr] (retry.north) |- node[yn, pos=0.25, right]{重試成功} (s2.east);
+\draw[arr] (retry) -- node[yn, right]{仍失敗} (ex);
+\draw[arr] (d2) -- node[yn, right, pos=0.3]{是} (d3);
+\draw[arr] (d3) -- node[yn, above]{否} (now);
+\draw[arr] (now.south) |- (s4.east);
+\draw[arr] (d3) -- node[yn, right]{是} (s3);
+\draw[arr] (s3) -- (s4);
+\draw[arr] (s4) -- (s5);
+\draw[arr] (s5) -- (s6);
+\draw[arr] (s6) -- (d4);
+\draw[arr] (d4) -- node[yn, above]{否} (tmpl);
+\draw[arr] (tmpl.south) |- (s7.east);
+\draw[arr] (d4) -- node[yn, right]{是} (s7);
+\end{tikzpicture}}
+\caption{AirWise 處理流程：4 個判斷、兩個迴圈、一個例外。資料或引用出問題時，流程退回保守路徑。}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Pseudocode}
+
+\begin{algorithm}[H]
+\caption{AirWise Domain AI Agent}
+\label{alg:airwise}
+\small
+\begin{algorithmic}[1]
+\Require User query $Q$, user profile $P$ (group, location, activity habits)
+\Ensure Recommendation $R$ with evidence $E$
+\State Receive $Q$ and load $P$
+\State $(\mathit{intent}, \mathit{slots}) \gets \textsc{LLM\_Parse}(Q)$ \Comment{location, time window, activity, intensity}
+\State \kw{if} required slots missing \kw{then}
+\State \hspace{1.5em}ask user for missing info; \kw{goto} line 2
+\State $\mathit{station} \gets \textsc{NearestStation}(\mathit{slots}.\mathit{location})$
+\State $\mathit{now} \gets \textsc{FetchAQI}(\mathit{station})$ \Comment{MOENV aqx\_p\_432}
+\State \kw{if} $\mathit{now}$ is stale or missing \kw{then}
+\State \hspace{1.5em}$\mathit{station} \gets \textsc{NextNearestStation}()$; retry $\le 2$ times
+\State \hspace{1.5em}\kw{if} still missing \kw{then return} 「資料暫時無法取得」+ official link
+\State $\mathit{weather} \gets \textsc{FetchForecast}(\mathit{slots}.\mathit{location})$ \Comment{CWA F-D0047}
+\State $\mathit{history} \gets \textsc{LoadHistory}(\mathit{station}, 72\,\mathrm{h})$
+\State \kw{if} $\mathit{slots}.\mathit{time}$ is in future \kw{then}
+\State \hspace{1.5em}$\hat{y}, [lo, hi] \gets \textsc{Forecast}(\mathit{history}, \mathit{weather}, \mathit{slots}.\mathit{time})$
+\State \kw{else} $\hat{y}, [lo, hi] \gets \mathit{now}.\mathrm{AQI}, \mathit{now}.\mathrm{AQI}$
+\State $\mathit{level} \gets \textsc{AQILevel}(\hat{y})$
+\State \kw{if} $\textsc{AQILevel}(hi) > \mathit{level}$ \kw{and} $P.\mathit{group}$ is sensitive \kw{then}
+\State \hspace{1.5em}$\mathit{level} \gets \textsc{AQILevel}(hi)$ \Comment{precautionary principle}
+\State $\mathit{rule} \gets \textsc{RuleBase.lookup}(\mathit{level}, P.\mathit{group}, \mathit{slots}.\mathit{intensity})$
+\State $\mathit{docs} \gets \textsc{RAG.retrieve}(\mathit{rule}.\mathit{topic}, k = 3)$
+\State $\mathit{alternatives} \gets \textsc{FindBetterSlots}(\text{forecast next 12h}, P.\mathit{group})$
+\State $R \gets \textsc{Compose}(\mathit{rule}, \mathit{alternatives})$
+\State $E \gets \{\mathit{station}, \mathit{data\_time}, \hat{y}, [lo, hi], \mathit{rule}.\mathit{id}, \mathit{docs}\}$
+\State $\mathit{text} \gets \textsc{LLM\_Explain}(R, E)$ \Comment{LLM may only use $R$ and $E$}
+\State \kw{if not} $\textsc{CitationCheck}(\mathit{text}, E)$ \kw{then} $\mathit{text} \gets \textsc{TemplateAnswer}(R, E)$
+\State Present $\mathit{text}$ + $E$ + disclaimer; log feedback
+\State \Return $R, E$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Technical Feasibility}
+
+\begin{table}[H]
+\centering
+\caption{技術可行性與風險對策}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.2cm}LL@{}}
+\toprule
+項目 & 可行性 & 風險與對策 \\
+\midrule
+資料取得 & 兩個 API 皆免費，註冊會員即可取得金鑰~\cite{r4,r5} & API 中斷 $\rightarrow$ 本地快取 + 換測站 + 退回官方連結 \\
+預測模型 & 環境部提供依年月下載的歷史資料~\cite{r4}，XGBoost 在一般筆電即可訓練 & 資料缺漏 $\rightarrow$ 內插與缺值旗標；LSTM 為加分項 \\
+LLM Agent & 主流 LLM API 皆支援 Tool Calling & 費用 $\rightarrow$ 開發時用小模型，評測時才用大模型 \\
+規則庫 & 官方 AQI 活動建議為公開表格~\cite{r15}，可直接轉成 YAML & 規則覆蓋不足 $\rightarrow$ 找不到規則時回傳官方原文 \\
+開發時程 & 約 8 週可完成（見第~\ref{sec:schedule} 節） & 進度落後 $\rightarrow$ 先保證 Baseline 版本可運作 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =============================================================
+\section{Evaluation Plan}
+
+評估分三個實驗，分別回答「預測準不準」「建議對不對」「使用者覺得有沒有幫助」。
+
+\begin{table}[H]
+\centering
+\caption{評估計畫}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.7cm}LLLL@{}}
+\toprule
+實驗 & Dataset / Case & Baseline & Metrics & 預期（待驗證） \\
+\midrule
+E1 預測模型 & 台中市測站（如西屯、忠明、大里）2023--2025 逐時 AQI，加上中央氣象署觀測資料；2023--2024 訓練、2025 測試 & 持續法（下一時段 = 現在值）、24 小時前同時段 & MAE、RMSE（1/6/12/24 小時）；AQI 等級分類準確率與 Macro-F1 & XGBoost 在 6 小時以上優於持續法 \\
+E2 建議品質 & 自建 50 題情境問答集：族群 $\times$ 活動 $\times$ 時段 $\times$ AQI 等級，含 10 題刻意缺資訊或資料中斷的情境；標準答案依官方指引~\cite{r15} 撰寫 & 純 LLM（無工具）、LLM + 即時資料（無規則庫與 RAG） & 與官方指引一致率、幻覺率（回答中出現資料不支持的數值或主張）、引用正確率、反問正確率 & AirWise 一致率最高、幻覺率最低 \\
+E3 線上問卷 & Google 表單，目標 20 份以上；5 個情境，每題並列 AirWise 回答與 App 畫面截圖，A/B 位置隨機 & 環境部「環境即時通」App 畫面 & 偏好比例、決策信心（1--5 分）、資訊清楚度（1--5 分）、開放意見 & 多數人偏好 AirWise，決策信心較高 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{消融實驗}
+分別拿掉預測模組、規則庫、RAG、引用檢查，觀察 E2 指標變化，證明每個模組的貢獻。
+
+\paragraph{評分方式}
+E2 由兩位組員依評分表獨立標註，計算一致性（Cohen's $\kappa$）；意見不同者討論後定案。
+
+\paragraph{問卷限制}
+受測者看的是截圖而非實際操作，且樣本來自同學與親友，結果只作為初步觀察，不宣稱統計顯著；實際操作的使用者測試列為 Future Work。
+
+% =============================================================
+\section{時程規劃與 GitHub / DESIGN.md}
+\label{sec:schedule}
+
+預計 8 週完成，前 2 週先做出可運作的最小版本，之後逐步加上預測與評測。繳交期限待教授公布後換成實際日期。
+
+\begin{enumerate}
+  \item \textbf{第 1 週}：申請 API 金鑰、下載台中測站歷史資料、建立 Repo 與 DESIGN.md。
+  \item \textbf{第 2 週}：完成資料工具（④）與規則庫 YAML（⑥），做出「即時 AQI + 規則建議」最小版本。
+  \item \textbf{第 3 週}：接上 LLM Planner（③）與回答生成（⑧），完成 Tool Calling 流程。
+  \item \textbf{第 4 週}：訓練預測模型（⑤），完成實驗 E1。
+  \item \textbf{第 5 週}：加入 RAG、引用檢查與預防原則邏輯（⑦）。
+  \item \textbf{第 6 週}：建立 50 題問答集，完成實驗 E2 與消融實驗。
+  \item \textbf{第 7 週}：製作並發放線上問卷 E3（收集約一週），同步修正介面。
+  \item \textbf{第 8 週}：整理 README、DESIGN.md、Final PPT（$>$20 頁）、錄製 Demo 影片（$>$10 分鐘）。
+\end{enumerate}
+
+\paragraph{GitHub Repository}
+Proposal 階段已建立：\url{https://github.com/L34F-yeah/AIoT_Team15_AirWise}。結構如下：
+
+\begin{verbatim}
+airwise-agent/
+|-- README.md            專題介紹、安裝、執行、Demo
+|-- DESIGN.md            系統設計文件（持續更新）
+|-- requirements.txt
+|-- .env.example         API 金鑰範本（不上傳真實金鑰）
+|-- data/                資料說明與下載腳本（不上傳大型原始檔）
+|-- knowledge/           aqi_rules.yaml、官方指引文件
+|-- src/airwise/         agent.py、tools/、forecast/、rules/、rag/
+|-- eval/                qa_set.jsonl、評測腳本、結果
+|-- app/                 Streamlit 介面
+`-- docs/                架構圖、流程圖、Proposal PPT
+\end{verbatim}
+
+% =============================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{r1} Health Effects Institute (2025). \textit{State of Global Air 2025}. Boston, MA: HEI. \url{https://www.stateofglobalair.org/resources/report/state-global-air-report-2025}
+
+\bibitem{r2} 聯合報 (2025-12-31). 回顧 2025 空品監測　環境部：PM2.5 持續改善、攜手地方共同治理. \url{https://udn.com/news/story/7266/9237319}
+
+\bibitem{r3} 公視新聞網. 環境部預告空氣品質標準加嚴　PM2.5 濃度標準全亞洲最嚴格. \url{https://news.pts.org.tw/article/692760}
+
+\bibitem{r4} 環境部資料開放平臺. API 使用說明（空氣品質指標 aqx\_p\_432）. \url{https://data.moenv.gov.tw/paradigm}
+
+\bibitem{r5} 中央氣象署／政府資料開放平臺. 鄉鎮天氣預報－臺中市未來 1 週天氣預報（F-D0047-075）. \url{https://data.gov.tw/dataset/9300}
+
+\bibitem{r6} Gao, K. et al. (2025). Instructor-Worker Large Language Model System for Policy Recommendation: a Case Study on Air Quality Analysis of the January 2025 Los Angeles Wildfires. arXiv:2503.00566. \url{https://arxiv.org/abs/2503.00566v3}
+
+\bibitem{r7} Pan, Y.-E. \& Nipu, A. S. (2025). LLM-enhanced Air Quality Monitoring Interface via Model Context Protocol. ISAECT 2025; arXiv:2511.03706. \url{https://arxiv.org/abs/2511.03706v3}
+
+\bibitem{r8} (2025). Forecasting and Visualizing Air Quality from Sky Images with Vision-Language Models. arXiv:2509.15076. \url{https://arxiv.org/pdf/2509.15076}
+
+\bibitem{r9} (2026). Large Language Model based air quality monitoring and localized alert generation. arXiv:2609.17954. \url{https://arxiv.org/pdf/2609.17954}
+
+\bibitem{r10} (2026). Enabling Cloud-Level Accuracy in Edge AI through IoT Data Preprocessing. arXiv:2606.22496. \url{https://arxiv.org/pdf/2606.22496}
+
+\bibitem{r11} (2026). Multi-engine collaborative large language models enhance the intelligence of eco-environmental monitoring and governance in China (EnvSentry). \textit{Applied Sciences}, 16(13), 6557. DOI: 10.3390/app16136557. \url{https://www.citedrive.com/en/discovery/multi-engine-collaborative-large-language-models-enhance-the-intelligence-of-eco-environmental-monitoring-and-governance-in-china/}
+
+\bibitem{r12} Kow, P.-Y. \& Kow, P.-E. (2026). Transformers for Air Quality: Enhancing PM2.5 Modelling with Deep Attention Mechanisms. EGU General Assembly 2026, EGU26-1459. \url{https://meetingorganizer.copernicus.org/EGU26/EGU26-1459.html}
+
+\bibitem{r13} Chuang, Y. \& Lin, Y.-C. (2026). Spatiotemporal Prediction of PM2.5 in Taiwan Using iTransformer and Large-Scale Atmospheric Pressure Features. EGU General Assembly 2026, EGU26-6363. \url{https://meetingorganizer.copernicus.org/EGU26/EGU26-6363.html}
+
+\bibitem{r14} UC Berkeley School of Information (2025). AirAwareTX. Capstone project. \url{https://www.ischool.berkeley.edu/projects/2025/airawaretx}
+
+\bibitem{r15} 環境部空氣品質監測網. 空氣品質指標（AQI）與健康影響及活動建議（學校轉載版本：\url{https://www.bmsh.tn.edu.tw/uploads/1698366335579nVE6wlJQ.pdf}；正式引用請改用環境部空品監測網原始頁面：\url{https://airtw.moenv.gov.tw/}）.
+
+\bibitem{r16} NYC Department of Health. 基於空氣品質指數的戶外空氣品質健康建議. \url{https://www.nyc.gov/assets/doh/downloads/pdf/eode/aqi-guidelines-general-ch.pdf}
+
+\bibitem{r17} Tainio, M. et al. (2016). Can air pollution negate the health benefits of cycling and walking? \textit{Preventive Medicine}. DOI: 10.1016/j.ypmed.2016.02.002. \url{https://pmc.ncbi.nlm.nih.gov/articles/4893018/}
+
+\bibitem{r18} Workman, A. et al. (2021). Environmental Hazards and Behavior Change: User Perspectives on the Usability and Effectiveness of the AirRater Smartphone App. \textit{IJERPH}, 18(7), 3591. \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC8036707}
+
+\bibitem{r19} Feenstra, B. et al. (2019). Performance evaluation of twelve low-cost PM2.5 sensors at an ambient air monitoring site. \textit{Atmospheric Environment}, 216, 116946. \url{https://www.aqmd.gov/docs/default-source/aq-spec/resources-page/feenstra_performance-evaluation-of-twelve-pm2-5-sensors.pdf?sfvrsn=6}
+
+\bibitem{r20} Chanapromma, W., Intakot, P. \& Inyasri, T. (2025). Performance Comparison of Nonlinear Pre--Calibrate Low--Cost PM2.5 Sensors Using an SPS30 Reference. \textit{Engineering and Technology Horizons}, 42(4). DOI: 10.55003/ETH.420403. \url{https://ph01.tci-thaijo.org/index.php/lej/article/view/263189}
+
+\bibitem{r21} 公視新聞網 (2024). PM2.5 調降可增平均餘命　供《空品標準》修法加嚴依據. \url{https://news.pts.org.tw/article/694771}
+
+\bibitem{r22} 公視新聞網. 環團質疑空品標準調幅不夠　環境部擬分 3 階段調降. \url{https://news.pts.org.tw/article/701750}
+
+\bibitem{r23} 國網中心資料集平台. 民生公共物聯網：環境部智慧城鄉空品微型感測器即時資料 API. \url{https://ark.nchc.org.tw/en/organization/civiliot}
+
+\end{thebibliography}
+
+\end{document}

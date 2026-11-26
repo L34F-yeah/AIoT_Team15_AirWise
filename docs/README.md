@@ -2,6 +2,13 @@
 
 專題報告撰寫用的參考文件（PDF）。程式設計以根目錄的 `DESIGN.md` 為準。
 
+## proposal/ — 期末專題提案
+
+| 檔案 | 內容 | 用在哪裡 |
+| --- | --- | --- |
+| [AirWise_期末專題提案_Proposal.pdf](proposal/AirWise_期末專題提案_Proposal.pdf) | 第 15 組期末專題提案（2026-10-28）：Abstract、Introduction、Related Work、Deep Research、架構圖、流程圖、Algorithm 1、Evaluation Plan、時程、23 筆參考文獻 | 繳交的提案正式版 |
+| [AirWise_期末專題提案_Proposal.tex](proposal/AirWise_期末專題提案_Proposal.tex) | 上一份的 LaTeX 原始檔，用 XeLaTeX 編譯（需 Noto CJK TC 字型） | 修改提案內容時編輯這份 |
+
 ## research/ — 研究論述
 
 | 檔案 | 內容 | 用在哪裡 |

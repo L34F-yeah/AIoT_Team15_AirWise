@@ -61,6 +61,7 @@ python eval/run_eval.py --qa eval/qa_set.jsonl
 
 | 文件 | 說明 |
 | --- | --- |
+| [期末專題提案（PDF）](docs/proposal/AirWise_期末專題提案_Proposal.pdf) | 第 15 組提案正式版：Introduction、Related Work、Deep Research、架構、流程、Algorithm 1、評估計畫、時程；[LaTeX 原始檔](docs/proposal/AirWise_期末專題提案_Proposal.tex)以 XeLaTeX 編譯 |
 | [論文草稿（IEEE Transactions 格式）](docs/paper/AirWise_IEEE_Transactions_draft.md) | 英文論文：Abstract、Index Terms、方法公式與定理、實驗設計、參考文獻（成果為預期目標，非實驗結果） |
 | [研究論述](docs/research/AirWise_研究論述_證據預期貢獻與摘要.pdf) | A–F 研究故事與證據、五項預期貢獻、學術價值、專業摘要 |
 | [A–Z SOP 專題解析](docs/az-sop-review/AirWise_AZ_SOP_專題解析.pdf) | 依規範與 A–Z SOP 逐項檢核缺口與補強清單 |
@@ -80,6 +81,7 @@ AIoT_Team15_AirWise/
 ├── eval/                qa_set.jsonl、評測腳本、結果
 ├── app/                 Streamlit 介面
 └── docs/                專題文件（索引見 docs/README.md）
+    ├── proposal/        期末專題提案（PDF + LaTeX 原始檔）
     ├── paper/           IEEE Transactions 格式論文草稿
     ├── research/        研究論述：證據、預期貢獻、摘要
     └── az-sop-review/   依規範與 A–Z SOP 的檢核文件與資訊圖表
