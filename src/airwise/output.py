@@ -37,7 +37,7 @@ def build_evidence(ctx: dict) -> dict:
     return ev
 
 
-def facts_text(ev: dict, slots: dict) -> str:
+def facts_text(ev: dict, slots: dict, include_rules: bool = True) -> str:
     """交給 LLM 的唯一事實來源；引用檢查也以此文字內出現的數字為準。"""
     lines = [
         f"使用者族群：{GROUP_ZH.get(ev['group'], ev['group'])}",
@@ -46,9 +46,9 @@ def facts_text(ev: dict, slots: dict) -> str:
         f"目前 AQI：{ev['current_aqi']}；預測 AQI：{ev['forecast_aqi']}"
         f"（{int((1 - ev['alpha']) * 100)}% 區間 {ev['lo']}–{ev['hi']}）；預測方法：{ev['model']}",
         f"決策採用 AQI：{ev['used_aqi']}" + ("（敏感族群預防原則：採區間上界）" if ev["used_upper_bound"] else ""),
-        f"等級：{ev['level_name']}；規則 ID：{ev['rule_id']}",
-        f"官方活動建議（原文）：{ev['advice']}",
     ]
+    if include_rules:
+        lines += [f"等級：{ev['level_name']}；規則 ID：{ev['rule_id']}", f"官方活動建議（原文）：{ev['advice']}"]
     if ev.get("weather"):
         w = ev["weather"]
         lines.append(f"氣象署預報：氣溫 {w.get('temp')}°C、降雨機率 {w.get('rain_prob')}%")
@@ -112,6 +112,10 @@ SYSTEM = ("你是空氣品質健康顧問。只能根據使用者提供的【事
           "4) 有替代時段就簡述；不要用「良好」「普通」等 AQI 等級詞描述天氣或其他事物；5) 不要寫免責聲明（系統會附加）。")
 
 
+SYSTEM_NO_RULES = ("你是空氣品質健康顧問。根據使用者提供的【事實】（AQI 預測值與區間）與你對台灣 AQI 活動建議的了解，"
+                   "用繁體中文 3–6 句回答是否適合活動。所有 AQI 數字必須與事實完全相同，不要自編數值；不要寫免責聲明。")
+
+
 def llm_text(facts: str, question: str, model: str | None = None) -> str:
     from openai import OpenAI
     from dotenv import load_dotenv
@@ -119,19 +123,21 @@ def llm_text(facts: str, question: str, model: str | None = None) -> str:
     client = OpenAI()
     resp = client.chat.completions.create(
         model=model or os.getenv("OPENAI_MODEL", "gpt-4.1-mini"), temperature=0,
-        messages=[{"role": "system", "content": SYSTEM},
+        messages=[{"role": "system", "content": SYSTEM if "規則 ID" in facts else SYSTEM_NO_RULES},
                   {"role": "user", "content": f"使用者問題：{question}\n\n【事實】\n{facts}"}])
     return resp.choices[0].message.content.strip()
 
 
-def explain(ev: dict, slots: dict, question: str, llm=llm_text, use_llm: bool = True) -> dict:
+def explain(ev: dict, slots: dict, question: str, llm=llm_text, use_llm: bool = True,
+            check: bool = True, include_rules: bool = True) -> dict:
     """回傳 {text, mode}；mode = llm | template（含原因）。"""
-    facts = facts_text(ev, slots)
+    facts = facts_text(ev, slots, include_rules)
+    check = check and include_rules  # 沒有規則時無從檢查規則 ID
     mode, body = "template", None
     if use_llm:
         try:
             cand = llm(facts, question)
-            ok, problems = citation_check(cand, ev, facts)
+            ok, problems = citation_check(cand, ev, facts) if check else (True, [])
             if ok:
                 body, mode = cand, "llm"
             else:

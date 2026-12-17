@@ -147,11 +147,15 @@ def target_hours(slots: dict, last_obs: datetime, now: datetime) -> tuple[int, s
 
 class Agent:
     def __init__(self, service: ForecastService | None = None, engine: RuleEngine | None = None,
-                 parser=parse_query, llm=output.llm_text, weather=None, now=None, use_llm: bool = True, retriever=None):
+                 parser=parse_query, llm=output.llm_text, weather=None, now=None, use_llm: bool = True, retriever=None,
+                 precaution: bool = True, use_forecast: bool = True, use_rules: bool = True,
+                 check_citations: bool = True):
+        # 後四個旗標只供消融實驗（E2）使用，預設全開
         self.service = service or ForecastService()
         self.engine = engine or RuleEngine()
         self.parser, self.llm, self.use_llm = parser, llm, use_llm
         self.weather, self.retriever = weather, retriever
+        self.precaution, self.use_forecast, self.use_rules, self.check_citations = precaution, use_forecast, use_rules, check_citations
         self.now = now or datetime.now
 
     def run(self, query: str, profile: dict | None = None, pending: dict | None = None) -> dict:
@@ -212,8 +216,12 @@ class Agent:
                     "text": f"目前預測上限為未來 {MAX_HORIZON} 小時，請改問 24 小時內的時段。"}
         hs = [h] + [x for x in range(1, ALT_WINDOW + 1) if x != h]
         preds = {p.h: p for p in self.service.predict_many(station, hs, df=df)}
+        if not self.use_forecast:  # 消融：不做預測，一律用目前觀測值、沒有區間
+            from dataclasses import replace
+            cur = preds[h].current_aqi
+            preds = {k: replace(v, aqi=cur, lo=cur, hi=cur, model="current(無預測)") for k, v in preds.items()}
         p = preds[h]
-        fc = Forecast(p.aqi, p.lo, p.hi)
+        fc = Forecast(p.aqi, p.lo, p.hi if self.precaution else p.aqi)  # 消融：關閉預防原則時不用上界
         rec = decide(fc, group, slots["intensity"], self.engine)
         cands = [(preds[x].target_time.strftime("%m/%d %H:00"), Forecast(preds[x].aqi, preds[x].lo, preds[x].hi))
                  for x in range(max(h, 0) + 1 if h > 0 else 1, ALT_WINDOW + 1) if x in preds and x != h and 6 <= preds[x].target_time.hour <= 21]  # 替代時段只列白天
@@ -241,7 +249,8 @@ class Agent:
         ev = output.build_evidence({"prediction": p, "recommendation": rec, "group": group, "weather": weather,
                                     "rule_source": src, "station_note": note, "references": refs})
         slots = {**slots, "time_text": slots.get("time_text") or when}
-        out = output.explain(ev, slots, query, llm=self.llm, use_llm=self.use_llm)
+        out = output.explain(ev, slots, query, llm=self.llm, use_llm=self.use_llm,
+                             check=self.check_citations, include_rules=self.use_rules)
         return {"type": "answer", "text": out["text"], "mode": out["mode"], "evidence": ev, "slots": slots}
 
 

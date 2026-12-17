@@ -1,0 +1,16 @@
+{
+  "generator": "gpt-4.1",
+  "judge": "gpt-4o",
+  "n_questions": 50,
+  "systems": [
+    "pure_llm",
+    "llm_data",
+    "airwise",
+    "abl_no_forecast",
+    "abl_no_precaution",
+    "abl_no_rules",
+    "abl_no_citation",
+    "abl_no_rag"
+  ],
+  "run_at": "2026-12-17 16:40:29"
+}
