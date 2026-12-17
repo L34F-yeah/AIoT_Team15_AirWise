@@ -60,12 +60,12 @@
 | 模組 | 程式位置 | 職責 | 狀態 |
 | --- | --- | --- | --- |
 | ② Query + Profile | `src/airwise/profile.py` | 使用者 Profile 結構 | 骨架 |
-| ③ Planner Agent | `src/airwise/agent.py` | LLM 解析意圖、Tool Calling、反問 | 骨架 |
+| ③ Planner Agent | `src/airwise/agent.py` | LLM Tool Calling 解析 slots、反問、越界拒答、換站重試（≤2）、串接預測／決策／輸出 | 完成（`tests/test_agent.py`，Q001–Q003 實跑） |
 | ④ Data Acquisition | `src/airwise/tools/aqi.py`、`tools/weather.py`、`tools/history.py`、`data/download.py` | 即時 AQI、氣象預報（30 分鐘快取）、歷史資料下載與轉換、品質檢查 | 完成（有測試；換測站重試尚在 agent 層） |
-| ⑤ Analytics Engine | `src/airwise/forecast/` | Persistence / 前一日 / XGBoost 預測 + split conformal 區間（LSTM 未做） | E1 完成；線上推論服務待做 |
+| ⑤ Analytics Engine | `src/airwise/forecast/` | Persistence / 前一日 / XGBoost 預測 + split conformal 區間（LSTM 未做） | E1 完成；線上推論 `forecast/service.py` 完成（h≤11 Persistence、h≥12 XGBoost，模型存 `data/models/`） |
 | ⑥ Domain Knowledge | `knowledge/aqi_rules.yaml`、`src/airwise/rules/`、`src/airwise/rag/` | 規則查詢、文件檢索 | 規則庫完成並核對（13 條 `verified: true`）；RAG 未開始 |
-| ⑦ Decision | `src/airwise/decision.py` | 預防原則、替代時段、合成建議 | 骨架 |
-| ⑧ Output | `src/airwise/output.py`、`app/main.py` | 回答生成、引用檢查、介面 | 未開始 |
+| ⑦ Decision | `src/airwise/decision.py` | 預防原則、替代時段（`find_better_slots`，未來 12 小時、只列 06–21 時） | 完成 |
+| ⑧ Output | `src/airwise/output.py`、`app/main.py` | Evidence、LLM 解釋＋引用檢查（失敗改模板）、免責聲明、介面 | output 完成；Streamlit 介面未做 |
 
 ## 5. Data
 
@@ -136,14 +136,14 @@
 
 | Pseudocode 行 | 函式 |
 | --- | --- |
-| 02 | `agent.parse_query()` |
+| 02 | `agent.parse_query()`（OpenAI function calling）、`agent.missing_slots()` |
 | 05–09 | `tools.aqi.nearest_station()`、`tools.aqi.fetch_latest()` |
 | 10 | `tools.weather.fetch_forecast()` |
-| 13 | `forecast.predict()` |
-| 15–17 | `decision.decide_level()` |
+| 13 | `forecast.service.ForecastService.predict_many()` |
+| 15–17 | `decision.decide()` |
 | 18 | `rules.engine.lookup()` |
 | 19 | `rag.retrieve()` |
-| 20–22 | `decision.compose()` |
+| 20–22 | `decision.find_better_slots()` |
 | 23–24 | `output.explain()`、`output.citation_check()` |
 
 ## 10. How to Run
@@ -174,6 +174,15 @@
 - 前一日同時段（prev_day）與時距無關，MAE 16.57 固定，24h 時與 Persistence 相同。
 - 發現資料問題：aqx_p_488 的 pm10/o3/o3_8hr/co/so2 於 2025-04-01 前整欄為空，第一次執行因此訓練／測試特徵分布不一致，回補後才重跑；上表為回補後的結果。
 - 加入氣象的 `xgb_met` 僅小幅改善（1h MAE 3.01、24h 14.50），不進入 agent。
+
+### Agent 實作說明與限制（Step 3）
+
+- 引用檢查（`output.citation_check`）：LLM 文字中的數字必須出現在交給它的事實文字內（以數值比較）、只能引用本次規則 ID、必須提到規則 ID 與等級名稱、不得出現其他等級名稱；任一項失敗就改用 `template_answer`。實跑 Q001 時 LLM 曾用「良好」形容天氣而被擋下，改用模板。
+- 越界問題（用藥、診斷、治療）先以關鍵字攔截（不呼叫 LLM），其餘由 LLM 的 `intent=out_of_scope` 判斷。
+- 地點只支援臺中市各行政區，依行政區概略中心（座標為概略值）選最近的已訓練測站（西屯、忠明、大里），距離遠的行政區誤差較大。
+- 預測時距上限 24 小時；問「現在」直接用最新觀測。只說「下午」等時段時取代表時刻（早 8、午 12、下午 15、傍晚 18、晚 20）。
+- 部署模型以「最近 180 天」當校準集、之前全部資料當訓練集，與 E1 的固定切分不同；E1 的數字不能直接當成部署模型的表現。
+- LLM 解釋偶爾會把採用的上界說成預測值，目前靠提示詞約束，檢查器只驗數字存在與否，不驗語意。
 
 ## 12. Limitations（目前已知）
 
