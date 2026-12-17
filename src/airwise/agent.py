@@ -86,6 +86,8 @@ def parse_query(query: str, profile: dict, now: datetime | None = None, client=N
     slots = json.loads(call.function.arguments)
     if not slots.get("location") and profile.get("home_town") and "這裡" in query:
         slots["location"] = profile["home_town"]
+    if slots.get("start_hour") is None and not slots.get("date_offset_days") and re.search(r"現在|目前|此刻", query):
+        slots["start_hour"] = -1  # LLM 偶爾漏填「現在」，以規則補上
     return slots
 
 

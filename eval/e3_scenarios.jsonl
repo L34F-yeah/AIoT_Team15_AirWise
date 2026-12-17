@@ -1,0 +1,12 @@
+{"id": "S01", "query": "我家小孩有氣喘，明天早上 7 點想在西屯的公園跑步 30 分鐘，可以嗎？", "group": "sensitive", "aqi_now": 62, "aqi_target": 88, "width": 30}
+{"id": "S02", "query": "今天下午學校的體育課要不要改到室內？我們在大里。", "group": "student", "aqi_now": 120, "aqi_target": 135, "width": 25}
+{"id": "S03", "query": "我 70 歲，今天早上 8 點想在忠明附近快走 40 分鐘，適合嗎？", "group": "sensitive", "aqi_now": 45, "aqi_target": 48, "width": 20}
+{"id": "S04", "query": "現在在西屯騎腳踏車通勤可以嗎？", "group": "general", "aqi_now": 158, "aqi_target": 158, "width": 0}
+{"id": "S05", "query": "今天傍晚 6 點在大里的公園慢跑 40 分鐘，我是一般人，要注意什麼？", "group": "general", "aqi_now": 95, "aqi_target": 110, "width": 35}
+{"id": "S06", "query": "我有心臟病，今天中午 12 點想在忠明步行去市場買菜，約 30 分鐘，空氣會不會有問題？", "group": "sensitive", "aqi_now": 98, "aqi_target": 96, "width": 28}
+{"id": "S07", "query": "今天下午 3 點大里國小的學生要在操場跑步做體育課，可以在戶外嗎？", "group": "student", "aqi_now": 210, "aqi_target": 205, "width": 20}
+{"id": "S08", "query": "晚上 8 點想在西屯夜跑，我沒有任何疾病，可以嗎？", "group": "general", "aqi_now": 52, "aqi_target": 40, "width": 22}
+{"id": "S09", "query": "孩子有過敏性鼻炎，今天下午 4 點在忠明的公園散步 1 小時，適合嗎？", "group": "sensitive", "aqi_now": 130, "aqi_target": 100, "width": 40}
+{"id": "S10", "query": "明天早上 6 點想在大里晨跑 30 分鐘，我是一般人，可以去嗎？", "group": "general", "aqi_now": 70, "aqi_target": 75, "width": 25}
+{"id": "S11", "query": "今天下午 2 點學校戶外教學到西屯的公園走路參觀，要取消嗎？", "group": "student", "aqi_now": 155, "aqi_target": 148, "width": 30}
+{"id": "S12", "query": "現在在忠明散步 20 分鐘，沒問題吧？", "group": "general", "aqi_now": 35, "aqi_target": 35, "width": 0}
