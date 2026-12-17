@@ -63,9 +63,9 @@
 | ③ Planner Agent | `src/airwise/agent.py` | LLM Tool Calling 解析 slots、反問、越界拒答、換站重試（≤2）、串接預測／決策／輸出 | 完成（`tests/test_agent.py`，Q001–Q003 實跑） |
 | ④ Data Acquisition | `src/airwise/tools/aqi.py`、`tools/weather.py`、`tools/history.py`、`data/download.py` | 即時 AQI、氣象預報（30 分鐘快取）、歷史資料下載與轉換、品質檢查 | 完成（有測試；換測站重試尚在 agent 層） |
 | ⑤ Analytics Engine | `src/airwise/forecast/` | Persistence / 前一日 / XGBoost 預測 + split conformal 區間（LSTM 未做） | E1 完成；線上推論 `forecast/service.py` 完成（h≤11 Persistence、h≥12 XGBoost，模型存 `data/models/`） |
-| ⑥ Domain Knowledge | `knowledge/aqi_rules.yaml`、`src/airwise/rules/`、`src/airwise/rag/` | 規則查詢、文件檢索 | 規則庫完成並核對（13 條 `verified: true`）；RAG 未開始 |
+| ⑥ Domain Knowledge | `knowledge/aqi_rules.yaml`、`src/airwise/rules/`、`src/airwise/rag/` | 規則查詢、文件檢索 | 規則庫完成並核對（13 條 `verified: true`）；RAG 最小版完成（`rag/`，Chroma + OpenAI embedding，失敗退回詞面檢索） |
 | ⑦ Decision | `src/airwise/decision.py` | 預防原則、替代時段（`find_better_slots`，未來 12 小時、只列 06–21 時） | 完成 |
-| ⑧ Output | `src/airwise/output.py`、`app/main.py` | Evidence、LLM 解釋＋引用檢查（失敗改模板）、免責聲明、介面 | output 完成；Streamlit 介面未做 |
+| ⑧ Output | `src/airwise/output.py`、`app/main.py` | Evidence、LLM 解釋＋引用檢查（失敗改模板）、免責聲明、介面 | 完成（`streamlit run app/main.py`，以 AppTest 驗證可互動；截圖待使用者操作） |
 
 ## 5. Data
 
@@ -142,7 +142,7 @@
 | 13 | `forecast.service.ForecastService.predict_many()` |
 | 15–17 | `decision.decide()` |
 | 18 | `rules.engine.lookup()` |
-| 19 | `rag.retrieve()` |
+| 19 | `rag.Retriever.retrieve()` |
 | 20–22 | `decision.find_better_slots()` |
 | 23–24 | `output.explain()`、`output.citation_check()` |
 
@@ -182,6 +182,7 @@
 - 地點只支援臺中市各行政區，依行政區概略中心（座標為概略值）選最近的已訓練測站（西屯、忠明、大里），距離遠的行政區誤差較大。
 - 預測時距上限 24 小時；問「現在」直接用最新觀測。只說「下午」等時段時取代表時刻（早 8、午 12、下午 15、傍晚 18、晚 20）。
 - 部署模型以「最近 180 天」當校準集、之前全部資料當訓練集，與 E1 的固定切分不同；E1 的數字不能直接當成部署模型的表現。
+- RAG 為最小版：文件為規則庫內已核對的官方原文（15 段：6 個等級健康影響＋13 條建議，不含額外官方文件），檢索結果只顯示在 Evidence，不交給 LLM；向量檢索可能排出其他等級的段落，故介面標示「本次判定依據」與「相近段落（對照用）」。
 - LLM 解釋偶爾會把採用的上界說成預測值，目前靠提示詞約束，檢查器只驗數字存在與否，不驗語意。
 
 ## 12. Limitations（目前已知）

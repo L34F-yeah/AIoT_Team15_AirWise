@@ -124,11 +124,11 @@ def target_hours(slots: dict, last_obs: datetime, now: datetime) -> tuple[int, s
 
 class Agent:
     def __init__(self, service: ForecastService | None = None, engine: RuleEngine | None = None,
-                 parser=parse_query, llm=output.llm_text, weather=None, now=None, use_llm: bool = True):
+                 parser=parse_query, llm=output.llm_text, weather=None, now=None, use_llm: bool = True, retriever=None):
         self.service = service or ForecastService()
         self.engine = engine or RuleEngine()
         self.parser, self.llm, self.use_llm = parser, llm, use_llm
-        self.weather = weather
+        self.weather, self.retriever = weather, retriever
         self.now = now or datetime.now
 
     def run(self, query: str, profile: dict | None = None) -> dict:
@@ -183,8 +183,17 @@ class Agent:
             pass  # 氣象為輔助證據，失敗不影響主流程
         src = next((r.get("source", "") for r in self.engine.rules if r["id"] == rec.rule.rule_id), "")
         note = "" if station == candidates[0] and tried == [station] else f"已改用備援測站（嘗試順序：{'、'.join(tried)}）"
+        refs = []
+        if self.retriever is not None:  # RAG 只供 Evidence 引用，不交給 LLM
+            try:
+                q = f"{rec.rule.level_name} {output.GROUP_ZH.get(group, group)} {slots['activity']} {query}"
+                refs = [{"id": x.id, "source": x.source, "text": x.text, "primary": x.id == rec.rule.rule_id}
+                        for x in self.retriever.retrieve(q, 3)]
+                refs.sort(key=lambda r: not r["primary"])  # 本次判定採用的規則排第一，其餘為對照用
+            except Exception:
+                refs = []
         ev = output.build_evidence({"prediction": p, "recommendation": rec, "group": group, "weather": weather,
-                                    "rule_source": src, "station_note": note})
+                                    "rule_source": src, "station_note": note, "references": refs})
         slots = {**slots, "time_text": slots.get("time_text") or when}
         out = output.explain(ev, slots, query, llm=self.llm, use_llm=self.use_llm)
         return {"type": "answer", "text": out["text"], "mode": out["mode"], "evidence": ev, "slots": slots}
@@ -205,7 +214,8 @@ def main() -> None:
     ap.add_argument("query")
     ap.add_argument("--group", default="general")
     a = ap.parse_args()
-    res = Agent().run(a.query, {"group": a.group})
+    from airwise.rag import Retriever
+    res = Agent(retriever=Retriever()).run(a.query, {"group": a.group})
     print(res["text"])
     if res["type"] == "answer":
         print(f"\n[產生方式] {res['mode']}")

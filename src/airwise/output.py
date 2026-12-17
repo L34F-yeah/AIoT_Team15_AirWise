@@ -32,7 +32,7 @@ def build_evidence(ctx: dict) -> dict:
         "used_aqi": _f(rec.used_aqi), "used_upper_bound": rec.used_upper_bound,
         "rule_id": rec.rule.rule_id, "advice": rec.rule.advice, "action": rec.rule.action,
         "rule_verified": rec.rule.verified, "rule_source": rule_src,
-        "group": ctx["group"], "weather": ctx.get("weather"), "alternatives": rec.alternatives,
+        "references": ctx.get("references", []), "group": ctx["group"], "weather": ctx.get("weather"), "alternatives": rec.alternatives,
     }
     return ev
 
@@ -77,6 +77,8 @@ def evidence_block(ev: dict) -> str:
              f"- 預測：{ev['target_time']} AQI {ev['forecast_aqi']}，區間 {ev['lo']}–{ev['hi']}（方法：{ev['model']}）",
              f"- 規則 ID：{ev['rule_id']}{'' if ev['rule_verified'] else '（尚未核對官方原文）'}",
              f"- 文件來源：{ev['rule_source'] or '環境部 AQI 活動建議'}"]
+    if ev.get("references"):
+        lines.append("- 檢索到的官方指引段落：" + "、".join(r["id"] for r in ev["references"]))
     if ev.get("station_distance_note"):
         lines.append(f"- 備註：{ev['station_distance_note']}")
     return "\n".join(lines)

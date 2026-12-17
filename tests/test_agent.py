@@ -138,3 +138,12 @@ def test_helpers():
         stations_for("板橋區")
     assert target_hours({"start_hour": 15, "date_offset_days": 1}, ORIGIN, NOW)[0] == 25
     assert target_hours({"start_hour": -1}, ORIGIN, NOW)[0] == 0
+
+
+def test_rag_references_in_evidence():
+    from airwise.rag import Retriever, load_passages, lexical_retrieve
+    r = agent(use_llm=False, retriever=Retriever(use_chroma=False)).run("氣喘孩子跑步", {"group": "sensitive"})
+    ids = [x["id"] for x in r["evidence"]["references"]]
+    assert ids and "檢索到的官方指引段落" in r["text"]
+    top = lexical_retrieve("敏感族群 對敏感族群不健康 氣喘", load_passages(), 3)
+    assert any(p.id == "R-L3-sensitive" for p in top)
