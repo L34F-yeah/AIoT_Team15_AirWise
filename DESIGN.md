@@ -62,7 +62,7 @@
 | ② Query + Profile | `src/airwise/profile.py` | 使用者 Profile 結構 | 骨架 |
 | ③ Planner Agent | `src/airwise/agent.py` | LLM 解析意圖、Tool Calling、反問 | 骨架 |
 | ④ Data Acquisition | `src/airwise/tools/aqi.py`、`tools/weather.py`、`tools/history.py`、`data/download.py` | 即時 AQI、氣象預報（30 分鐘快取）、歷史資料下載與轉換、品質檢查 | 完成（有測試；換測站重試尚在 agent 層） |
-| ⑤ Analytics Engine | `src/airwise/forecast/` | Persistence / XGBoost / LSTM 預測 | 未開始 |
+| ⑤ Analytics Engine | `src/airwise/forecast/` | Persistence / 前一日 / XGBoost 預測 + split conformal 區間（LSTM 未做） | E1 完成；線上推論服務待做 |
 | ⑥ Domain Knowledge | `knowledge/aqi_rules.yaml`、`src/airwise/rules/`、`src/airwise/rag/` | 規則查詢、文件檢索 | 規則庫完成並核對（13 條 `verified: true`）；RAG 未開始 |
 | ⑦ Decision | `src/airwise/decision.py` | 預防原則、替代時段、合成建議 | 骨架 |
 | ⑧ Output | `src/airwise/output.py`、`app/main.py` | 回答生成、引用檢查、介面 | 未開始 |
@@ -103,7 +103,10 @@
   - Baseline 2：前一日同時段
   - 主模型：XGBoost（特徵：過去 24 小時污染物、時間特徵、風速風向、濕度、降雨機率）
   - 加分：LSTM
-  - 信賴區間：以驗證集殘差分位數估計（quantile of residuals）
+  - 信賴區間：split conformal，q 為校準集絕對殘差的第 ⌈(n+1)(1−α)⌉ 小值，區間 [ŷ−q, ŷ+q]（截在 0–500）
+  - 特徵只用 aqx_p_488 欄位＋時間特徵（可即時取得）。pm10/o3/o3_8hr/co/so2 在 aqx_p_488 於 2025-04 前整欄為空，
+    以 aqx_p_15 回補（重疊期 PM10/SO2/CO 100% 一致，O3/NO2 差 ≤1）；o3_8hr 由 O3 滾動 8 小時重算（±1 內 99.9%）。
+    氣象觀測（aqx_p_15）每日才更新，只用於離線對照 `xgb_met`
 
 ## 7. Domain Knowledge
 
@@ -151,10 +154,26 @@
 
 | 實驗 | Metrics | 結果 |
 | --- | --- | --- |
-| E1 預測 | MAE、RMSE、等級 Macro-F1 | 待實驗 |
+| E1 預測 | MAE、RMSE、等級 Macro-F1 | 已完成，見下方（`eval/results/e1_summary.md`，`python eval/run_e1.py` 可重現） |
 | E2 建議品質（50 題） | 指引一致率、幻覺率、引用正確率、反問正確率 | 待實驗 |
-| E3 線上問卷（Google 表單，≥20 份，5 個情境，AirWise vs 環境即時通截圖） | 偏好比例、決策信心、資訊清楚度、開放意見 | 待實驗 |
+| E3 LLM 盲評（取代線上問卷：AirWise 完整回答 vs App 風格模板，評審模型≠產生模型，A/B 位置互換） | 偏好比例、位置一致率、信心／清楚度 | 待實驗；非真人偏好，見 Limitations |
 | 消融 | 拿掉預測 / 規則 / RAG / 引用檢查 | 待實驗 |
+
+### E1 實測摘要（3 測站平均，測試期 2025 全年；訓練 2023-01～2024-10、校準 2024-11～12）
+
+| 時距 | Persistence MAE/RMSE | XGBoost MAE/RMSE | MAE 改善 | RMSE 改善 | ≥10% 目標 |
+| --- | --- | --- | --- | --- | --- |
+| 1h | 2.62 / 4.06 | 3.42 / 4.49 | −30.8% | −10.4% | 不適用 |
+| 6h | 9.38 / 12.95 | 9.61 / 12.82 | −2.4% | +1.0% | 否 |
+| 12h | 13.44 / 18.15 | 12.24 / 16.50 | +8.9% | +9.1% | 否 |
+| 24h | 16.57 / 22.38 | 14.69 / 19.43 | +11.3% | +13.2% | 是 |
+
+- XGBoost 只在 12–24h 明顯優於 Persistence；1h 反而較差，6h 持平。部署建議：h ≤ 6 用 Persistence，h ≥ 12 用 XGBoost（此選擇依 E1 結果決定，屬事後選擇，需如實說明）。
+- Conformal 覆蓋率（α=0.1，目標 0.90）：Persistence 0.895/0.879/0.894/0.906（1/6/12/24h）；XGBoost 僅 0.548/0.801/0.880/0.891。XGBoost 短時距覆蓋不足，原因是校準期（2024-11～12）殘差小於測試年（分布移位，時間序列不滿足可交換性）；嘗試把校準期拉長到 8 個月並未改善（1h 0.558、6h 0.756），故維持原切分。
+- 預防原則效果（α=0.1，敏感族群）：低估警示率由 9–20%（不預防）降到 1–4%，代價是過度警示率上升（12h 約 0.44–0.60、24h 約 0.53–0.68），區間愈寬愈保守。
+- 前一日同時段（prev_day）與時距無關，MAE 16.57 固定，24h 時與 Persistence 相同。
+- 發現資料問題：aqx_p_488 的 pm10/o3/o3_8hr/co/so2 於 2025-04-01 前整欄為空，第一次執行因此訓練／測試特徵分布不一致，回補後才重跑；上表為回補後的結果。
+- 加入氣象的 `xgb_met` 僅小幅改善（1h MAE 3.01、24h 14.50），不進入 agent。
 
 ## 12. Limitations（目前已知）
 
