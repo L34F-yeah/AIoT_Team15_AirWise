@@ -33,7 +33,7 @@ class FakeService:
 
 
 def parser(slots):
-    return lambda q, p, now=None: dict(slots)
+    return lambda q, p, now=None, **kw: dict(slots)
 
 
 FULL = {"intent": "advice", "location": "西屯區", "start_hour": 15, "date_offset_days": 0,
@@ -147,3 +147,53 @@ def test_rag_references_in_evidence():
     assert ids and "檢索到的官方指引段落" in r["text"]
     top = lexical_retrieve("敏感族群 對敏感族群不健康 氣喘", load_passages(), 3)
     assert any(p.id == "R-L3-sensitive" for p in top)
+
+
+def seq_parser(*outputs):
+    it = iter(outputs)
+    return lambda q, p, now=None, **kw: dict(next(it))
+
+
+def test_home_town_fills_missing_location():
+    r = agent({**FULL, "location": ""}, use_llm=False).run("現在適合散步嗎", {"home_town": "大里區"})
+    assert r["type"] == "answer" and r["evidence"]["station"] == "大里"
+    assert "常駐行政區" in r["evidence"]["station_distance_note"]
+
+
+def test_clarify_then_reply_merges_slots():
+    first = {**FULL, "location": ""}
+    a = Agent(service=FakeService(), parser=seq_parser(first, {"intent": "advice", "location": "西屯區"}),
+              now=lambda: NOW, weather=lambda t, d: None, use_llm=False)
+    r1 = a.run("今天下午 3 點跑步", {})
+    assert r1["type"] == "clarify" and r1["pending"]["missing"] == ["location"]
+    r2 = a.run("西屯區", {}, pending=r1["pending"])
+    assert r2["type"] == "answer" and r2["slots"]["activity"] == "跑步" and r2["slots"]["start_hour"] == 15
+
+
+def test_reply_that_is_a_new_full_question_replaces_old():
+    first = {**FULL, "location": ""}
+    new = {**FULL, "location": "大里區", "activity": "散步", "intensity": "light"}
+    a = Agent(service=FakeService(), parser=seq_parser(first, new), now=lambda: NOW,
+              weather=lambda t, d: None, use_llm=False)
+    r1 = a.run("q", {})
+    r2 = a.run("改問：今天下午 3 點在大里散步", {}, pending=r1["pending"])
+    assert r2["type"] == "answer" and r2["slots"]["activity"] == "散步"
+
+
+def test_clarify_gives_up_after_limit():
+    empty = {"intent": "advice"}
+    a = Agent(service=FakeService(), parser=seq_parser(empty, empty, empty, empty, empty), now=lambda: NOW, use_llm=False)
+    r = a.run("嗯", {})
+    for _ in range(3):
+        assert r["type"] == "clarify" and not r.get("give_up")
+        r = a.run("嗯", {}, pending=r["pending"])
+    assert r["give_up"] is True and "pending" not in r
+
+
+def test_unknown_district_reply_asks_again_with_pending():
+    first = {**FULL, "location": ""}
+    a = Agent(service=FakeService(), parser=seq_parser(first, {"intent": "advice", "location": "板橋區"}),
+              now=lambda: NOW, use_llm=False)
+    r1 = a.run("q", {})
+    r2 = a.run("板橋區", {}, pending=r1["pending"])
+    assert r2["type"] == "clarify" and "臺中市" in r2["text"] and r2["pending"]["missing"] == ["location"]

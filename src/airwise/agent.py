@@ -44,7 +44,7 @@ REFUSE_PATTERN = re.compile(r"(藥|劑量|處方|診斷|治療|吸入劑|是不�
 REFUSAL_TEXT = ("這類用藥、診斷或治療的問題超出 AirWise 的範圍，也不能由空氣品質資料回答，請諮詢醫師或藥師。"
                 "我可以協助你判斷某個時段在戶外活動是否適合。")
 QUESTIONS = {
-    "location": "請問你想在哪裡活動？（例如：西屯區、大里區）",
+    "location": "請問你想在臺中市哪個行政區活動？（例如：西屯區、大里區；目前只支援臺中市）",
     "time": "請問想在什麼時候活動？（例如：明天早上 7 點、今天下午 3 點）",
     "activity": "請問要進行什麼活動？（例如：慢跑、散步、體育課）",
     "intensity": "活動強度大約是輕度（散步）、中度（快走）還是劇烈（跑步、球類）？",
@@ -69,7 +69,8 @@ TOOL_SPEC = {"type": "function", "function": {
     }, "required": ["intent"]}}}
 
 
-def parse_query(query: str, profile: dict, now: datetime | None = None, client=None) -> dict:
+def parse_query(query: str, profile: dict, now: datetime | None = None, client=None,
+                missing: list[str] | None = None) -> dict:
     """用 LLM Tool Calling 把問題轉成 slots（LLM 只做這件事，不產生任何空氣品質資訊）。"""
     from dotenv import load_dotenv
     from openai import OpenAI
@@ -77,18 +78,38 @@ def parse_query(query: str, profile: dict, now: datetime | None = None, client=N
     client = client or OpenAI()
     now = now or datetime.now()
     sys = (f"現在時間是 {now:%Y-%m-%d %H:%M}（星期{'一二三四五六日'[now.weekday()]}）。"
-           f"使用者常駐地點：{profile.get('home_town') or '未設定'}。請呼叫 extract_slots。")
+           f"請呼叫 extract_slots。")
+    if missing:  # 這句話可能是對系統反問的簡短回覆
+        sys += (f"這句話可能是在回答系統先前的反問，系統目前缺少：{'、'.join(missing)}。"
+                "若使用者只回了簡短答案（例如「西屯區」「下午三點」「慢跑」），請把它填到對應欄位，其餘欄位留空。")
     resp = client.chat.completions.create(
         model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"), temperature=0,
         messages=[{"role": "system", "content": sys}, {"role": "user", "content": query}],
         tools=[TOOL_SPEC], tool_choice={"type": "function", "function": {"name": "extract_slots"}})
     call = resp.choices[0].message.tool_calls[0]
     slots = json.loads(call.function.arguments)
-    if not slots.get("location") and profile.get("home_town") and "這裡" in query:
-        slots["location"] = profile["home_town"]
     if slots.get("start_hour") is None and not slots.get("date_offset_days") and re.search(r"現在|目前|此刻", query):
         slots["start_hour"] = -1  # LLM 偶爾漏填「現在」，以規則補上
     return slots
+
+
+MAX_CLARIFY_TURNS = 3
+_FIELDS = {"location": ("location",), "time": ("start_hour", "date_offset_days", "time_text"),
+           "activity": ("activity",), "intensity": ("intensity",)}
+
+
+def merge_reply(old: dict, new: dict, missing: list[str]) -> dict:
+    """把使用者對反問的回覆併入先前的 slots：只補缺少的欄位，已有的不覆蓋。"""
+    merged = dict(old)
+    for m in missing:
+        for f in _FIELDS[m]:
+            if new.get(f) not in (None, ""):
+                merged[f] = new[f]
+    if not merged.get("group") and new.get("group"):
+        merged["group"] = new["group"]
+    if not merged.get("duration_min") and new.get("duration_min"):
+        merged["duration_min"] = new["duration_min"]
+    return merged
 
 
 def missing_slots(slots: dict) -> list[str]:
@@ -133,21 +154,42 @@ class Agent:
         self.weather, self.retriever = weather, retriever
         self.now = now or datetime.now
 
-    def run(self, query: str, profile: dict | None = None) -> dict:
+    def run(self, query: str, profile: dict | None = None, pending: dict | None = None) -> dict:
+        """pending：上一輪 clarify 回傳的 pending（含原問題、已知 slots、缺少欄位、反問次數）。"""
         profile = profile or {}
         if REFUSE_PATTERN.search(query):
             return {"type": "refuse", "text": f"{REFUSAL_TEXT}\n\n{output.DISCLAIMER}"}
         now = self.now()
-        slots = self.parser(query, profile, now)
+        turns = 0
+        if pending:
+            new = self.parser(query, profile, now, missing=pending["missing"])
+            if new.get("intent") == "out_of_scope":
+                return {"type": "refuse", "text": f"{REFUSAL_TEXT}\n\n{output.DISCLAIMER}"}
+            if not missing_slots(new):
+                slots = new  # 回覆本身就是完整的新問題，以新問題為準
+            else:
+                slots = merge_reply(pending["slots"], new, pending["missing"])
+                query = pending["query"]  # 後續解釋以原問題為準
+            turns = pending.get("turns", 0) + 1
+        else:
+            slots = self.parser(query, profile, now)
         if slots.get("intent") == "out_of_scope":
             return {"type": "refuse", "text": f"{REFUSAL_TEXT}\n\n{output.DISCLAIMER}"}
+        if not slots.get("location") and profile.get("home_town"):
+            slots["location"], slots["location_source"] = profile["home_town"], "profile"
         if (miss := missing_slots(slots)):
-            return {"type": "clarify", "missing": miss, "text": QUESTIONS[miss[0]], "slots": slots}
+            if turns >= MAX_CLARIFY_TURNS:
+                return {"type": "clarify", "missing": miss, "slots": slots, "give_up": True,
+                        "text": "還是缺少一些資訊。請一次寫完整再問一次，例如：「明天早上 7 點在西屯區慢跑 30 分鐘可以嗎？」"}
+            return {"type": "clarify", "missing": miss, "text": QUESTIONS[miss[0]], "slots": slots,
+                    "pending": {"query": query, "slots": slots, "missing": miss, "turns": turns}}
         group = slots.get("group") or profile.get("group") or "general"
         try:
             candidates = stations_for(slots["location"])
         except LookupError as e:
-            return {"type": "clarify", "missing": ["location"], "text": f"{e}。{QUESTIONS['location']}", "slots": slots}
+            bad = {**slots, "location": ""}
+            return {"type": "clarify", "missing": ["location"], "text": f"{e}。{QUESTIONS['location']}", "slots": bad,
+                    "pending": {"query": query, "slots": bad, "missing": ["location"], "turns": turns}}
 
         tried, errors, df, station = [], [], None, None
         for st in candidates[:1 + MAX_RETRY_STATIONS]:  # 主測站 + 最多 2 個備援
@@ -185,6 +227,8 @@ class Agent:
             pass  # 氣象為輔助證據，失敗不影響主流程
         src = next((r.get("source", "") for r in self.engine.rules if r["id"] == rec.rule.rule_id), "")
         note = "" if station == candidates[0] and tried == [station] else f"已改用備援測站（嘗試順序：{'、'.join(tried)}）"
+        if slots.get("location_source") == "profile":
+            note = "；".join(x for x in (f"地點採用你設定的常駐行政區（{slots['location']}），不是問題中提到的", note) if x)
         refs = []
         if self.retriever is not None:  # RAG 只供 Evidence 引用，不交給 LLM
             try:
