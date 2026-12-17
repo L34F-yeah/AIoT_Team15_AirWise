@@ -7,3 +7,5 @@ xgboost>=2.0
 streamlit>=1.38
 chromadb>=0.5
 openai>=1.40
+
+pytest>=8

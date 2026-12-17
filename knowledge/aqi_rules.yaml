@@ -1,51 +1,97 @@
-# AirWise 規則庫（草稿）
-# 依台灣環境部「空氣品質指標(AQI)與健康影響/活動建議」整理。
-# TODO（組員）：逐條對照環境部空品監測網原文 https://airtw.moenv.gov.tw/ 後，把 verified 改成 true。
+# AirWise 規則庫
+# 依台灣環境部「空氣品質指標(AQI)與健康影響／活動建議」整理，advice 為官方原文，逐字採用。
+#
+# 來源（2026-12-17 核對）：
+#   https://airtw.moenv.gov.tw/CHT/Information/Standard/AirQualityIndicatorNew.aspx
+#     （現行版，114 年 1 月 1 日起；活動建議文字與 113 年前版本相同）
+#   https://airtw.moenv.gov.tw/cht/Information/Standard/AirQualityIndicator.aspx（113 年前版本，交叉比對）
+#   https://air.moenv.gov.tw/envtopics/AirQuality_1.aspx（說明頁，交叉比對）
+#
+# 注意：官方活動建議只依「等級 × 族群」區分，沒有依活動強度區分；
+#       強度只出現在學生建議的文字裡（「減少長時間劇烈運動」）。因此規則的 intensity 一律為 "*"。
+# 官方表格中「一般民眾」欄的第 2 點是學生建議，這裡拆成獨立的 student 族群。
+# L1、L2 沒有學生專屬建議，student 會退回 general（見 rules/engine.py）。
 
-version: 0.1
-source: "環境部空氣品質監測網 AQI 活動建議（待逐條核對）"
+version: 0.2
+verified_on: "2026-12-17"
+source: "環境部空氣品質監測網 空氣品質指標(AQI)（114 年 1 月起現行版）"
 
 levels:
-  - {id: L1, min: 0,   max: 50,  name: 良好,             color: green}
-  - {id: L2, min: 51,  max: 100, name: 普通,             color: yellow}
-  - {id: L3, min: 101, max: 150, name: 對敏感族群不健康, color: orange}
-  - {id: L4, min: 151, max: 200, name: 對所有族群不健康, color: red}
-  - {id: L5, min: 201, max: 300, name: 非常不健康,       color: purple}
-  - {id: L6, min: 301, max: 500, name: 危害,             color: maroon}
+  - {id: L1, min: 0,   max: 50,  name: 良好,             color: green,
+     health_impact: "空氣品質為良好，污染程度低或無污染。"}
+  - {id: L2, min: 51,  max: 100, name: 普通,             color: yellow,
+     health_impact: "空氣品質普通；但對非常少數之極敏感族群產生輕微影響。"}
+  - {id: L3, min: 101, max: 150, name: 對敏感族群不健康, color: orange,
+     health_impact: "空氣污染物可能會對敏感族群的健康造成影響，但是對一般大眾的影響不明顯。"}
+  - {id: L4, min: 151, max: 200, name: 對所有族群不健康, color: red,
+     health_impact: "對所有人的健康開始產生影響，對於敏感族群可能產生較嚴重的健康影響"}
+  - {id: L5, min: 201, max: 300, name: 非常不健康,       color: purple,
+     health_impact: "健康警報：所有人都可能產生較嚴重的健康影響。"}
+  - {id: L6, min: 301, max: 500, name: 危害,             color: maroon,
+     health_impact: "健康威脅達到緊急，所有人都可能受到影響。"}
 
 groups: [general, sensitive, student]
 intensities: [light, moderate, vigorous]
 
-# action: ok | reduce | avoid | stay_indoor
+# action: ok | reduce | avoid | stay_indoor（由官方建議文字歸類，供替代時段與介面使用）
 rules:
+  # ---- L1 良好 ----
   - {id: R-L1-all, level: L1, group: "*", intensity: "*", action: ok,
-     advice: "正常戶外活動。", verified: false}
+     advice: "正常戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾／敏感性族群活動建議（良好）"}
 
+  # ---- L2 普通 ----
   - {id: R-L2-general, level: L2, group: general, intensity: "*", action: ok,
-     advice: "正常戶外活動。", verified: false}
+     advice: "正常戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（普通）"}
   - {id: R-L2-sensitive, level: L2, group: sensitive, intensity: "*", action: ok,
-     advice: "極特殊敏感族群注意是否出現咳嗽或呼吸急促等症狀，仍可正常戶外活動。", verified: false}
+     advice: "極特殊敏感族群建議注意可能產生的咳嗽或呼吸急促症狀，但仍可正常戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 敏感性族群活動建議（普通）"}
 
+  # ---- L3 對敏感族群不健康 ----
   - {id: R-L3-general, level: L3, group: general, intensity: "*", action: ok,
-     advice: "如有眼痛、咳嗽或喉嚨痛等不適，考慮減少戶外活動。", verified: false}
-  - {id: R-L3-student-vigorous, level: L3, group: student, intensity: vigorous, action: reduce,
-     advice: "仍可戶外活動，但減少長時間劇烈運動。", verified: false}
+     advice: "一般民眾如果有不適，如眼痛，咳嗽或喉嚨痛等，應該考慮減少戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（對敏感族群不健康）第 1 點"}
+  - {id: R-L3-student, level: L3, group: student, intensity: "*", action: reduce,
+     advice: "學生仍可進行戶外活動，但建議減少長時間劇烈運動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（對敏感族群不健康）第 2 點"}
   - {id: R-L3-sensitive, level: L3, group: sensitive, intensity: "*", action: reduce,
-     advice: "減少體力消耗活動及戶外活動，必要外出應配戴口罩；氣喘者可能需增加使用吸入劑。", verified: false}
+     advice: "有心臟、呼吸道及心血管疾病患者、孩童及老年人，建議減少體力消耗活動及戶外活動，必要外出應配戴口罩。具有氣喘的人可能需增加使用吸入劑的頻率。",
+     verified: true,
+     source: "AirQualityIndicatorNew.aspx 敏感性族群活動建議（對敏感族群不健康）"}
 
+  # ---- L4 對所有族群不健康 ----
   - {id: R-L4-general, level: L4, group: general, intensity: "*", action: reduce,
-     advice: "如有不適應減少體力消耗，特別是戶外活動。", verified: false}
+     advice: "一般民眾如果有不適，如眼痛，咳嗽或喉嚨痛等，應減少體力消耗，特別是減少戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（對所有族群不健康）第 1 點"}
   - {id: R-L4-student, level: L4, group: student, intensity: "*", action: reduce,
-     advice: "避免長時間劇烈運動，戶外活動時增加休息。", verified: false}
+     advice: "學生應避免長時間劇烈運動，進行其他戶外活動時應增加休息時間。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（對所有族群不健康）第 2 點"}
   - {id: R-L4-sensitive, level: L4, group: sensitive, intensity: "*", action: stay_indoor,
-     advice: "留在室內並減少體力消耗活動，必要外出應配戴口罩。", verified: false}
+     advice: "有心臟、呼吸道及心血管疾病患者、孩童及老年人，建議留在室內並減少體力消耗活動，必要外出應配戴口罩。具有氣喘的人可能需增加使用吸入劑的頻率。",
+     verified: true,
+     source: "AirQualityIndicatorNew.aspx 敏感性族群活動建議（對所有族群不健康）"}
 
-  - {id: R-L5-general, level: L5, group: general, intensity: "*", action: avoid,
-     advice: "減少戶外活動。", verified: false}
+  # ---- L5 非常不健康 ----
+  - {id: R-L5-general, level: L5, group: general, intensity: "*", action: reduce,
+     advice: "一般民眾應減少戶外活動。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（非常不健康）第 1 點"}
   - {id: R-L5-student, level: L5, group: student, intensity: "*", action: stay_indoor,
-     advice: "立即停止戶外活動，課程調整於室內進行。", verified: false}
+     advice: "學生應立即停止戶外活動，並將課程調整於室內進行。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（非常不健康）第 2 點"}
   - {id: R-L5-sensitive, level: L5, group: sensitive, intensity: "*", action: stay_indoor,
-     advice: "留在室內並避免體力消耗活動。", verified: false}
+     advice: "有心臟、呼吸道及心血管疾病患者、孩童及老年人應留在室內並減少體力消耗活動，必要外出應配戴口罩。具有氣喘的人應增加使用吸入劑的頻率。",
+     verified: true,
+     source: "AirQualityIndicatorNew.aspx 敏感性族群活動建議（非常不健康）"}
 
-  - {id: R-L6-all, level: L6, group: "*", intensity: "*", action: stay_indoor,
-     advice: "避免戶外活動，室內應緊閉門窗；必要外出應配戴口罩。", verified: false}
+  # ---- L6 危害 ----
+  - {id: R-L6-general, level: L6, group: general, intensity: "*", action: avoid,
+     advice: "一般民眾應避免戶外活動，室內應緊閉門窗，必要外出應配戴口罩等防護用具。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（危害）第 1 點"}
+  - {id: R-L6-student, level: L6, group: student, intensity: "*", action: stay_indoor,
+     advice: "學生應立即停止戶外活動，並將課程調整於室內進行。", verified: true,
+     source: "AirQualityIndicatorNew.aspx 一般民眾活動建議（危害）第 2 點"}
+  - {id: R-L6-sensitive, level: L6, group: sensitive, intensity: "*", action: stay_indoor,
+     advice: "有心臟、呼吸道及心血管疾病患者、孩童及老年人應留在室內並避免體力消耗活動，必要外出應配戴口罩。具有氣喘的人應增加使用吸入劑的頻率。",
+     verified: true,
+     source: "AirQualityIndicatorNew.aspx 敏感性族群活動建議（危害）"}
