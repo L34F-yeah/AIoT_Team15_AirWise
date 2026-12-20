@@ -8,7 +8,7 @@ AirWise 會取得最近測站的即時空品與氣象預報、預測目標時段
 
 ## 專業摘要
 
-臺灣規律運動人口於 2025 年達 35.6% 創新高，但 PM2.5 年均超過 25 μg/m³ 時，運動降低死亡風險的效益會由約 30% 降至 12–15%。現有空品系統只顯示即時數值，無法依個人敏感度與活動強度給建議；直接詢問 LLM 則有 50–82% 的幻覺率。本專題提出 AirWise，一個規則錨定、工具導向的空品健康 AI Agent：串接環境部與氣象署資料，以 XGBoost 與 LSTM 預測 1–24 小時 AQI 並以 conformal prediction 估計區間，再依官方「等級 × 族群 × 強度」規則庫決策，對敏感族群採預測上界。LLM 只負責理解與解釋，回答必附測站、時間與規則來源，越界請求即安全降級。評估以臺中三個測站的 2025 年資料回測及 50 題問答集進行；實測顯示 XGBoost 僅在 24 小時時距明顯優於持續法，AirWise 在模擬問答集上的指引一致率為 83%（純 LLM 40%、LLM＋資料 67%），結果與限制詳見下方。
+臺灣規律運動人口於 2025 年達 35.6% 創新高，但 PM2.5 年均超過 25 μg/m³ 時，運動降低死亡風險的效益會由約 30% 降至 12–15%。現有空品系統只顯示即時數值，無法依個人敏感度與活動強度給建議；直接詢問 LLM 則有 50–82% 的幻覺率。本專題提出 AirWise，一個規則錨定、工具導向的空品健康 AI Agent：串接環境部與氣象署資料，以持續法與 XGBoost 預測 1–24 小時 AQI（LSTM 未實作）並以 conformal prediction 估計區間，再依官方「等級 × 族群」規則庫決策（官方建議沒有活動強度維度），對敏感族群採預測上界。LLM 只負責理解與解釋，回答必附測站、時間與規則來源，越界請求即安全降級。評估以臺中三個測站的 2025 年資料回測及 50 題問答集進行；實測顯示 XGBoost 僅在 24 小時時距明顯優於持續法，AirWise 在模擬問答集上的指引一致率為 83%（純 LLM 40%、LLM＋資料 67%），結果與限制詳見下方。
 
 **關鍵詞**：AI Agent、空氣品質指標、時間序列預測、Conformal Prediction、幻覺防護、健康風險溝通
 
@@ -27,13 +27,15 @@ AirWise 會取得最近測站的即時空品與氣象預報、預測目標時段
 
 ## Installation
 
+需要 Python 3.10 以上。
+
 ```bash
 git clone https://github.com/L34F-yeah/AIoT_Team15_AirWise.git
 cd AIoT_Team15_AirWise
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
-cp .env.example .env   # 填入 API 金鑰
+cp .env.example .env   # Windows 用：copy .env.example .env；然後填入 API 金鑰
 ```
 
 需要的金鑰：
@@ -43,6 +45,7 @@ cp .env.example .env   # 填入 API 金鑰
 | `MOENV_API_KEY` | 環境部資料開放平臺註冊會員：https://data.moenv.gov.tw/ |
 | `CWA_API_KEY` | 中央氣象署氣象資料開放平臺「取得授權碼」：https://opendata.cwa.gov.tw/ |
 | `OPENAI_API_KEY` | OpenAI 平台 API Keys 頁面：https://platform.openai.com/ |
+| `OPENAI_MODEL` | 開發用模型名稱，`.env.example` 預設 `gpt-4.1-mini`（E2 評測建議用 `gpt-4.1`，見 How to Run） |
 
 ## How to Run
 
@@ -53,7 +56,8 @@ python -m airwise.tools.aqi --county 臺中市
 # 2. 測試規則引擎（不需 API）
 python -m airwise.rules.engine --aqi 128 --group sensitive --intensity vigorous
 
-# 3. 下載三個測站的歷史資料到 data/raw/（約數分鐘），並訓練預測模型到 data/models/
+# 3. 下載三個測站的歷史資料到 data/raw/（約 8 分鐘），並訓練預測模型到 data/models/
+#    第 4 步的問答與介面需要訓練好的模型，第 5 步的 run_e1.py 需要 data/raw/；run_e2/run_e3 用模擬資料，不需要這一步
 python data/download.py
 python -m airwise.forecast.service --train
 
@@ -84,9 +88,11 @@ E2/E3 使用模擬情境與 LLM 評審、標準答案為單一標註者（未計
 
 | 文件 | 說明 |
 | --- | --- |
-| [期末專題提案（PDF）](docs/proposal/AirWise_期末專題提案_Proposal.pdf) | 第 15 組提案正式版：Introduction、Related Work、Deep Research、架構、流程、Algorithm 1、評估計畫、時程；[LaTeX 原始檔](docs/proposal/AirWise_期末專題提案_Proposal.tex)以 XeLaTeX 編譯 |
+| [DESIGN.md](DESIGN.md) | 系統設計文件：架構、資料、實作對照、實測結果（§11）與限制；以此為準 |
+| [期末簡報（pptx）](docs/presentation/AirWise_期末簡報.pptx) | 24 頁簡報（含 E1/E2 圖表與講稿備註）；大綱、Demo 影片腳本、繳交檢查表也在 [docs/presentation/](docs/presentation/) |
+| [期末專題提案（PDF）](docs/proposal/AirWise_期末專題提案_Proposal.pdf) | 第 15 組提案正式版（提案階段版本，E3 仍寫線上問卷、成果為預期目標，與最終實作的差異見 DESIGN.md）：Introduction、Related Work、Deep Research、架構、流程、Algorithm 1、評估計畫、時程；[LaTeX 原始檔](docs/proposal/AirWise_期末專題提案_Proposal.tex)以 XeLaTeX 編譯 |
 | [論文草稿（IEEE Transactions 格式）](docs/paper/AirWise_IEEE_Transactions_draft.md) | 英文論文：Abstract、Index Terms、方法公式與定理、實驗設計、參考文獻（含實測結果與限制；LSTM 未實作） |
-| [研究論述](docs/research/AirWise_研究論述_證據預期貢獻與摘要.pdf) | A–F 研究故事與證據、五項預期貢獻、學術價值、專業摘要 |
+| [研究論述](docs/research/AirWise_研究論述_證據預期貢獻與摘要.pdf) | A–F 研究故事與證據、五項預期貢獻、學術價值、專業摘要（PDF 為提案階段版本；[Markdown 版](docs/research/AirWise_研究論述_證據預期貢獻與摘要.md)已加上實測對照表） |
 | [A–Z SOP 專題解析](docs/az-sop-review/AirWise_AZ_SOP_專題解析.pdf) | 依規範與 A–Z SOP 逐項檢核缺口與補強清單 |
 | [A–Z 專題解析資訊圖表](docs/az-sop-review/AirWise_AZ_專題解析資訊圖表.pdf) | 上一份的一頁圖表版 |
 
@@ -96,12 +102,13 @@ E2/E3 使用模擬情境與 LLM 評審、標準答案為單一標註者（未計
 AIoT_Team15_AirWise/
 ├── README.md            專題介紹、安裝、執行、Demo
 ├── DESIGN.md            系統設計文件（持續更新）
-├── requirements.txt
-├── .env.example
+├── CLAUDE.md            給 Claude Code 讀的專案規則
+├── pyproject.toml、requirements.txt、.env.example
 ├── data/                資料說明與下載腳本（raw/、models/、rag/ 不進版控）
-├── knowledge/           aqi_rules.yaml、官方指引文件
-├── src/airwise/         agent、tools、forecast、rules、rag
-├── eval/                qa_set.jsonl、評測腳本、結果
+├── knowledge/           aqi_rules.yaml（13 條規則，官方原文與來源）
+├── src/airwise/         agent、decision、output、tools、forecast、rules、rag
+├── tests/               pytest 測試（54 項）
+├── eval/                run_e1/e2/e3.py、build_qa_set.py（50 題）、e3_scenarios.jsonl、results/
 ├── app/                 Streamlit 介面
 └── docs/                專題文件（索引見 docs/README.md）
     ├── proposal/        期末專題提案（PDF + LaTeX 原始檔）

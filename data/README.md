@@ -3,7 +3,7 @@
 大型原始檔不進版控（`data/raw/` 已在 .gitignore），用腳本重現：
 
 ```bash
-python data/download.py                          # 西屯、忠明、大里，兩個資料集，約 2 分鐘
+python data/download.py                          # 西屯、忠明、大里，兩個資料集，約 8 分鐘
 python data/download.py --stations 豐原 沙鹿    # 其他測站
 python data/download.py --datasets aqx_p_488    # 只下載官方逐時 AQI
 ```
