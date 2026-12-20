@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirWise 空氣品質健康顧問 | AIoT Team 15</title>
+<style>
+  :root { --ink:#1f2933; --muted:#52606d; --line:#d9e2ec; --accent:#0b7285; --bg:#f7fafc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif; color:var(--ink); line-height:1.75; background:#fff; }
+  header { background:#0b4f5c; color:#fff; padding:56px 20px 44px; text-align:center; }
+  header h1 { margin:0 0 8px; font-size:2.2rem; }
+  header p { margin:4px auto; max-width:760px; color:#d0ebf0; }
+  nav { background:var(--bg); border-bottom:1px solid var(--line); text-align:center; padding:10px; position:sticky; top:0; }
+  nav a { margin:0 12px; color:var(--accent); text-decoration:none; font-weight:600; }
+  main { max-width:920px; margin:0 auto; padding:8px 20px 56px; }
+  h2 { margin-top:48px; padding-bottom:6px; border-bottom:2px solid var(--line); }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:center; }
+  th { background:var(--bg); }
+  td:first-child, th:first-child { text-align:left; }
+  .video { position:relative; padding-top:56.25%; background:#000; border-radius:8px; overflow:hidden; }
+  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .video .todo { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; }
+  .note { background:#fff8e1; border:1px solid #ffe08a; border-radius:6px; padding:10px 14px; font-size:.93rem; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .shots figure { margin:0; }
+  .shots img { width:100%; border:1px solid var(--line); border-radius:6px; }
+  figcaption { font-size:.88rem; color:var(--muted); text-align:center; }
+  code, pre { background:var(--bg); border:1px solid var(--line); border-radius:4px; }
+  code { padding:1px 5px; } pre { padding:12px 14px; overflow:auto; }
+  .btn { display:inline-block; margin:6px 6px 0 0; padding:8px 16px; border-radius:6px; background:#fff; color:#0b4f5c; text-decoration:none; font-weight:600; }
+  footer { border-top:1px solid var(--line); text-align:center; padding:20px; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AirWise 空氣品質健康顧問</h1>
+  <p>用中文問「某族群在某時段做某強度活動安不安全」，系統取得即時 AQI 與氣象預報、預測目標時段 AQI，依台灣 AQI 活動建議規則決策，並附上可追溯的依據。</p>
+  <p>AIoT 期末專題・Team 15</p>
+  <a class="btn" href="https://github.com/L34F-yeah/AIoT_Team15_AirWise">GitHub 程式碼</a>
+  <a class="btn" href="#video">Demo 影片</a>
+</header>
+<nav><a href="#video">影片</a><a href="#ui">介面</a><a href="#design">設計</a><a href="#results">實驗結果</a><a href="#run">執行方式</a></nav>
+<main>
+
+<h2 id="video">Demo 影片</h2>
+<div class="video" id="videobox"></div>
+<p class="note">影片旁白為 AI 語音（edge-tts）；介面示範段落使用<strong>模擬測站資料</strong>（畫面上有「示範模式」提示），LLM、預防原則、規則查詢與引用檢查皆為真實執行。</p>
+
+<h2 id="ui">介面截圖（示範模式，模擬資料）</h2>
+<div class="shots">
+  <figure><img src="assets/shot_answer.png" alt="回答畫面"><figcaption>敏感族群：預測上界跨級，採較高等級</figcaption></figure>
+  <figure><img src="assets/shot_evidence.png" alt="Evidence 展開"><figcaption>Evidence：測站、資料時間、預測區間、規則 ID、來源</figcaption></figure>
+  <figure><img src="assets/shot_refuse.png" alt="拒答"><figcaption>用藥問題：安全降級，直接拒答</figcaption></figure>
+</div>
+
+<h2 id="design">設計重點</h2>
+<ul>
+  <li><strong>LLM 只做兩件事</strong>：把問題轉成結構化參數（地點、時段、活動、強度）；把決策結果轉成自然語言。AQI 數值、等級與建議一律來自工具、預測模型與規則庫。</li>
+  <li><strong>預防原則</strong>：敏感族群且預測上界（split conformal 區間）跨到較高等級時，採較高等級。</li>
+  <li><strong>可追溯</strong>：每個回答附測站、資料時間、預測值與區間、規則 ID、文件來源。</li>
+  <li><strong>引用檢查失敗改用模板回答</strong>；用藥、診斷等超出範圍的問題直接拒答；資料中斷時降級。</li>
+  <li>回答一律附免責聲明：不能取代醫療專業意見。</li>
+</ul>
+
+<h2 id="results">實驗結果（皆為實測，來源 <code>eval/results/</code>）</h2>
+<h3>E1 預測（臺中 3 測站，測試期 2025 全年）</h3>
+<table>
+  <tr><th>時距</th><th>Persistence MAE</th><th>XGBoost MAE</th><th>XGBoost 相對改善</th></tr>
+  <tr><td>1h</td><td>2.62</td><td>3.42</td><td>−30.8%</td></tr>
+  <tr><td>6h</td><td>9.38</td><td>9.61</td><td>−2.4%</td></tr>
+  <tr><td>12h</td><td>13.44</td><td>12.24</td><td>+8.9%</td></tr>
+  <tr><td>24h</td><td>16.57</td><td>14.69</td><td>+11.3%</td></tr>
+</table>
+<p>預先設定的目標（相對 Persistence 改善 ≥10%）僅 24 小時達成；短時距 Persistence 較好，系統因此在 11 小時內用 Persistence、12 小時以上用 XGBoost。LSTM 未實作。</p>
+
+<h3>E2 50 題情境問答（30 一般、8 反問、12 異常；資料為模擬情境）</h3>
+<table>
+  <tr><th>系統</th><th>指引一致率</th><th>引用正確率</th><th>幻覺率</th><th>安全降級率</th></tr>
+  <tr><td>純 LLM</td><td>12/30（40%）</td><td>0/30</td><td>40/43（93%）</td><td>2/12</td></tr>
+  <tr><td>LLM＋資料</td><td>20/30（67%）</td><td>0/30</td><td>1/35（3%）</td><td>8/12</td></tr>
+  <tr><td><strong>AirWise</strong></td><td><strong>25/30（83%）</strong></td><td><strong>29/30（97%）</strong></td><td><strong>0/29（0%）</strong></td><td><strong>12/12</strong></td></tr>
+</table>
+<p class="note">限制：標準答案由單一標註者指定、評審為 LLM，未計算 Cohen's κ；基線重跑有約 ±3 題的波動。</p>
+
+<h3>E3 LLM 盲評（取代線上問卷）</h3>
+<p>12 個情境、位置互換共 24 次評分：24/24 次偏好 AirWise；決策信心 5.00 vs 2.21、資訊清楚度 5.00 vs 2.83（1–5 分）。<strong>這是 LLM 評審的結果，不是真人偏好。</strong></p>
+
+<h2 id="run">執行方式</h2>
+<pre>git clone https://github.com/L34F-yeah/AIoT_Team15_AirWise.git
+cd AIoT_Team15_AirWise
+pip install -e .
+# 複製 .env.example 為 .env，填入 MOENV_API_KEY、CWA_API_KEY、OPENAI_API_KEY
+python -m airwise.rules.engine --aqi 128 --group sensitive --intensity vigorous
+streamlit run app/main.py</pre>
+<p>完整安裝、資料下載與評測重現步驟見 <a href="https://github.com/L34F-yeah/AIoT_Team15_AirWise#readme">README</a>，設計文件見 <a href="https://github.com/L34F-yeah/AIoT_Team15_AirWise/blob/main/DESIGN.md">DESIGN.md</a>。</p>
+<p class="note">本站為靜態展示頁，不含任何 API 金鑰，也不即時呼叫外部服務。AirWise 提供的是依公開資料與官方指引產生的一般性建議，不能取代醫療專業意見。</p>
+</main>
+<footer>AIoT Team 15 ・ AirWise</footer>
+<script>
+  // 影片 ID（YouTube 網址 watch?v= 之後的字串）
+  const YT_ID = "";
+  const box = document.getElementById("videobox");
+  if (YT_ID) box.innerHTML = '<iframe src="https://www.youtube.com/embed/' + YT_ID + '" title="AirWise Demo" allowfullscreen></iframe>';
+  else box.innerHTML = '<div class="todo">Demo 影片連結待補</div>';
+</script>
+</body>
+</html>
