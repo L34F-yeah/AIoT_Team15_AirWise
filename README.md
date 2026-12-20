@@ -78,7 +78,7 @@ Windows PowerShell 設定環境變數：`$env:OPENAI_MODEL="gpt-4.1"; python eva
 | E2 問答（50 題，模擬資料） | 指引一致率：純 LLM 40%、LLM＋資料 67%、AirWise 83%；來源揭露率 AirWise 29/29；安全降級 12/12 |
 | E3 LLM 盲評（12 情境） | LLM 評審 24/24 偏好 AirWise（非真人偏好，基線為刻意簡單的 App 風格回答） |
 
-E2/E3 使用模擬情境與 LLM 評審、標準答案為單一標註者，解讀時請見 DESIGN.md 的限制說明。
+E2/E3 使用模擬情境與 LLM 評審、標準答案為單一標註者（未計算 Cohen's κ），解讀時請見 DESIGN.md 的限制說明。
 
 ## 專題文件
 
