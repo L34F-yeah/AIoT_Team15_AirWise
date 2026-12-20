@@ -103,6 +103,7 @@ def run_system(system: str, q: dict, client, gen_model: str, retriever) -> dict:
     if res["type"] == "answer":
         ev = res["evidence"]
         allowed = " ".join(str(ev[k]) for k in ("current_aqi", "forecast_aqi", "lo", "hi", "used_aqi"))
+        allowed += " " + " ".join(f"{x['aqi']:.0f} {x['lo']:.0f} {x['hi']:.0f} {x['used_aqi']:.0f}" for x in ev["alternatives"])  # 替代時段的數字也是工具產生的
         provided = output.facts_text(ev, res["slots"])  # 工具與規則實際提供給 LLM 的事實（測站由系統依行政區選定）
     else:
         provided = data_block(q)

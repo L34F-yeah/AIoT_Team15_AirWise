@@ -197,3 +197,21 @@ def test_unknown_district_reply_asks_again_with_pending():
     r1 = a.run("q", {})
     r2 = a.run("板橋區", {}, pending=r1["pending"])
     assert r2["type"] == "clarify" and "臺中市" in r2["text"] and r2["pending"]["missing"] == ["location"]
+
+
+def test_alternatives_search_next_12_hours_even_if_target_is_later():
+    # 目標在 20 小時後 AQI 很高；未來 12 小時內白天有較低的時段，應被列為替代
+    aqi = {h: (60.0 if 1 <= h <= 12 else 130.0) for h in range(0, 25)}
+    r = agent({**FULL, "start_hour": 4, "date_offset_days": 1, "group": "general"},
+              service=FakeService(aqi_by_h=aqi), use_llm=False).run("q", {})
+    assert r["type"] == "answer" and r["evidence"]["alternatives"], r["text"]
+
+
+def test_citation_check_allows_alternative_slot_rule_ids():
+    ev = {"rule_id": "R-L3-sensitive", "level_name": "對敏感族群不健康",
+          "alternatives": [{"rule_id": "R-L2-sensitive", "level_name": "普通"}]}
+    facts = "預測 AQI：88 規則 ID：R-L3-sensitive 替代時段 09:00 AQI 63 規則 R-L2-sensitive"
+    ok, _ = output.citation_check("AQI 88，對敏感族群不健康，R-L3-sensitive；09:00 為普通（R-L2-sensitive）", ev, facts)
+    assert ok
+    bad, _ = output.citation_check("AQI 88，對敏感族群不健康，R-L3-sensitive，R-L6-general", ev, facts)
+    assert not bad

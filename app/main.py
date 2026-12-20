@@ -2,6 +2,8 @@
 
     streamlit run app/main.py
 """
+import os
+
 import streamlit as st
 
 from airwise.agent import DISTRICT_COORD, Agent
@@ -20,9 +22,19 @@ EXAMPLES = ["我家小孩有氣喘，明天早上 7 點想在西屯的公園跑�
 INTENSITY = {"輕度（散步）": "輕度，像散步", "中度（快走、騎車）": "中度，像快走", "劇烈（跑步、球類）": "劇烈，像跑步"}
 
 
+DEMO = os.getenv("AIRWISE_DEMO_SIM") == "1"  # Demo 影片用：模擬資料與固定時間
+
+
 @st.cache_resource
 def get_agent() -> Agent:
+    if DEMO:
+        from airwise.sim import DEMO_NOW, DemoService
+        return Agent(service=DemoService(), now=lambda: DEMO_NOW, weather=lambda t, d: None, retriever=Retriever())
     return Agent(retriever=Retriever())
+
+
+if DEMO:
+    st.warning("示範模式：以下使用模擬測站資料（固定時間 2026-12-17 09:00），不是即時空氣品質。")
 
 
 ss = st.session_state

@@ -92,8 +92,9 @@ def citation_check(text: str, ev: dict, facts: str) -> tuple[bool, list[str]]:
     if extra:
         problems.append(f"出現事實文字沒有的數字：{extra}")
     ids = set(re.findall(r"R-L\d-[a-z]+", text))
-    if ids - {ev["rule_id"]}:
-        problems.append(f"引用了非本次決策的規則：{sorted(ids - {ev['rule_id']})}")
+    ok_ids = {ev["rule_id"]} | {a["rule_id"] for a in ev["alternatives"]}  # 替代時段各有自己的規則，也是工具產生的
+    if ids - ok_ids:
+        problems.append(f"引用了非本次決策的規則：{sorted(ids - ok_ids)}")
     if ev["rule_id"] not in text:
         problems.append("沒有引用規則 ID")
     if ev["level_name"] not in text:

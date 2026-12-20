@@ -7,3 +7,4 @@ data/raw/
 *.egg-info/
 data/models/
 data/rag/
+demo/out/

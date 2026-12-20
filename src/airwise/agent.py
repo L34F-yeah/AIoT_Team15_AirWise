@@ -224,7 +224,7 @@ class Agent:
         fc = Forecast(p.aqi, p.lo, p.hi if self.precaution else p.aqi)  # 消融：關閉預防原則時不用上界
         rec = decide(fc, group, slots["intensity"], self.engine)
         cands = [(preds[x].target_time.strftime("%m/%d %H:00"), Forecast(preds[x].aqi, preds[x].lo, preds[x].hi))
-                 for x in range(max(h, 0) + 1 if h > 0 else 1, ALT_WINDOW + 1) if x in preds and x != h and 6 <= preds[x].target_time.hour <= 21]  # 替代時段只列白天
+                 for x in range(1, ALT_WINDOW + 1) if x in preds and x != h and 6 <= preds[x].target_time.hour <= 21]  # 替代時段只列白天
         rec.alternatives = find_better_slots(cands, rec, group, slots["intensity"], self.engine)
 
         weather = None
