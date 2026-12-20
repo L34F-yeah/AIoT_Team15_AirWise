@@ -7,6 +7,7 @@
 | --- | --- | --- |
 | v0.1 | 2026-10-28 | Proposal 階段初版：問題、需求、架構、演算法、資料與評估計畫 |
 | v0.2 | 2026-12-17 | 資料層完成：歷史資料改用 aqx_p_488 / aqx_p_15（`year_month` 無效）、氣象署預報、規則庫對照官方原文核對 |
+| v0.3 | 2026-12-20 | 預測（E1）、Agent、RAG、介面、E2/E3 與消融完成；E3 由線上問卷改為 LLM 盲評；LSTM 未做；§11 記錄實測結果與限制 |
 
 ---
 
@@ -102,7 +103,7 @@
   - Baseline 1：Persistence（下一時段 = 現在值）
   - Baseline 2：前一日同時段
   - 主模型：XGBoost（特徵：過去 24 小時污染物、時間特徵、風速風向、濕度、降雨機率）
-  - 加分：LSTM
+  - LSTM：未實作（列為 Future Work）
   - 信賴區間：split conformal，q 為校準集絕對殘差的第 ⌈(n+1)(1−α)⌉ 小值，區間 [ŷ−q, ŷ+q]（截在 0–500）
   - 特徵只用 aqx_p_488 欄位＋時間特徵（可即時取得）。pm10/o3/o3_8hr/co/so2 在 aqx_p_488 於 2025-04 前整欄為空，
     以 aqx_p_15 回補（重疊期 PM10/SO2/CO 100% 一致，O3/NO2 差 ≤1）；o3_8hr 由 O3 滾動 8 小時重算（±1 內 99.9%）。
@@ -148,7 +149,7 @@
 
 ## 10. How to Run
 
-見 README.md。
+見 README.md「How to Run」。重現實驗的順序：`python data/download.py` → `python -m airwise.forecast.service --train` → `python eval/run_e1.py`；E2/E3 需 OpenAI 金鑰（`eval/build_qa_set.py` 可重新產生題庫）。
 
 ## 11. Evaluation Plan → Results
 

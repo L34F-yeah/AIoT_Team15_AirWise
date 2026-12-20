@@ -30,12 +30,12 @@ AirWise 是課程期末專題：一個空氣品質健康顧問 Domain AI Agent�
 | `src/airwise/rag/` | ⑥ RAG 官方指引 | 19 |
 | `src/airwise/output.py` | ⑧ 解釋、引用檢查 | 23–24 |
 | `app/main.py` | Streamlit 介面 | 25 |
-| `eval/` | E1 預測、E2 50 題問答、E3 線上問卷 | — |
+| `eval/` | E1 預測、E2 50 題問答、E3 LLM 盲評（取代線上問卷） | — |
 
 ## 開發時程（8 週）
 
 W1 API 金鑰、歷史資料下載腳本 → W2 即時 AQI + 規則最小版本 → W3 LLM Planner + Tool Calling →
-W4 預測模型與 E1 → W5 RAG、引用檢查、預防原則 → W6 50 題問答集、E2、消融 → W7 線上問卷 E3 → W8 文件、PPT、影片。
+W4 預測模型與 E1 → W5 RAG、引用檢查、預防原則 → W6 50 題問答集、E2、消融 → W7 LLM 盲評 E3 → W8 文件、PPT、影片。
 
 ## 開發規則
 

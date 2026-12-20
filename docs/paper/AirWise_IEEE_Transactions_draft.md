@@ -2,11 +2,11 @@
 
 **AIoT Final Project, Team 15**
 
-*Manuscript draft, proposal stage, November 2026. All quantitative outcomes stated in this manuscript are pre-registered targets, not experimental results. Experimental results will replace them after the evaluation in Section V is completed.*
+*Manuscript draft, December 2026. Section V-F reports measured results from the implemented system (scripts under `eval/`, outputs under `eval/results/`). The pre-registered targets from the proposal stage are listed alongside the measurements. Differences between the proposal and the implementation are stated in Sections V and VI.*
 
 ---
 
-***Abstract*—Regular exercise participation in Taiwan reached 35.6% in 2025, the highest level since 2014. Yet large cohort evidence shows that when the annual mean PM2.5 concentration exceeds 25 μg/m³, the mortality-risk reduction associated with regular exercise falls from about 30% to 12–15%. People who plan outdoor activities only have access to real-time and historical monitoring values. Existing air-quality systems provide neither reliable short-term forecasts nor advice that accounts for individual sensitivity and activity intensity. Large language models (LLMs) can answer such questions conversationally, but clinical-scenario studies report hallucination rates of 50–82%, and about 44% even with mitigation prompts. This paper proposes AirWise, a rule-grounded, tool-oriented air-quality health advisory agent. AirWise uses whitelisted OpenAI function calling to access official data from Taiwan's Ministry of Environment and Central Weather Administration. It forecasts the air quality index (AQI) 1–24 h ahead with XGBoost and long short-term memory (LSTM) models and quantifies uncertainty with split conformal prediction. Decisions are made by a rule base that encodes official activity guidance as AQI level × population group × activity intensity. For sensitive groups, the rule base uses the upper bound of the prediction interval. We show that this precautionary rule bounds the probability of under-warning by the miscoverage level α under exchangeability. The LLM only parses queries and explains decisions. Every answer must cite the station, data timestamp, and rule identifier. Failed citation checks, data outages, and out-of-scope requests such as medication or diagnosis trigger safe degradation. The evaluation plan comprises rolling-origin backtesting on Taichung stations for 2023–2025, a 50-question local scenario benchmark compared against two LLM baselines, and an online user survey.*
+***Abstract*—Regular exercise participation in Taiwan reached 35.6% in 2025, the highest level since 2014. Yet large cohort evidence shows that when the annual mean PM2.5 concentration exceeds 25 μg/m³, the mortality-risk reduction associated with regular exercise falls from about 30% to 12–15%. People who plan outdoor activities only have access to real-time and historical monitoring values. Existing air-quality systems provide neither reliable short-term forecasts nor advice that accounts for individual sensitivity and activity intensity. Large language models (LLMs) can answer such questions conversationally, but clinical-scenario studies report hallucination rates of 50–82%, and about 44% even with mitigation prompts. This paper proposes AirWise, a rule-grounded, tool-oriented air-quality health advisory agent. AirWise uses whitelisted OpenAI function calling to access official data from Taiwan's Ministry of Environment and Central Weather Administration. It forecasts the air quality index (AQI) 1–24 h ahead with persistence and XGBoost forecasters and quantifies uncertainty with split conformal prediction (an LSTM model was planned but not implemented). Decisions are made by a rule base that encodes official activity guidance as AQI level × population group × activity intensity. For sensitive groups, the rule base uses the upper bound of the prediction interval. We show that this precautionary rule bounds the probability of under-warning by the miscoverage level α under exchangeability. The LLM only parses queries and explains decisions. Every answer must cite the station, data timestamp, and rule identifier. Failed citation checks, data outages, and out-of-scope requests such as medication or diagnosis trigger safe degradation. The evaluation comprises backtesting on three Taichung stations for 2025, a 50-question scenario benchmark compared against two LLM baselines, and a blind LLM-judge comparison with an app-style answer. XGBoost improves on persistence by 11.3% (MAE) at 24 h but not at 1–6 h; AirWise reaches 83% guideline agreement against 40% and 67% for the baselines, with no detected fabricated data.*
 
 ***Index Terms*—AI agent, air quality index (AQI), time-series forecasting, conformal prediction, hallucination mitigation, health risk communication.**
 
@@ -35,7 +35,7 @@ The *key point* of this work is to constrain the LLM through architecture rather
 - **C4 (Benchmark):** A 50-question local air-quality health benchmark that includes at least 10 abnormal or out-of-scope scenarios, with reference answers and a scoring rubric.
 - **C5 (Reproducibility):** An open-source system built only on public data, documented so that others can reproduce the forecasting (E1) and scenario-benchmark (E2) evaluations.
 
-The rest of this paper is organized as follows. Section II reviews related work. Section III analyzes the domain reasoning that the system must encode. Section IV presents the proposed scheme, including its formulation, algorithm, worked example, and theoretical properties. Section V describes the experimental design and pre-registered targets. Section VI discusses limitations, and Section VII concludes the paper.
+The rest of this paper is organized as follows. Section II reviews related work. Section III analyzes the domain reasoning that the system must encode. Section IV presents the proposed scheme, including its formulation, algorithm, worked example, and theoretical properties. Section V describes the experimental design and reports the measured results. Section VI discusses limitations, and Section VII concludes the paper.
 
 ## II. Related Work
 
@@ -226,20 +226,20 @@ With $\alpha = 0.1$, the theoretical under-warning probability for sensitive gro
 
 ### A. E1: Forecasting Backtest
 
-- **Data:** hourly observations from Taichung stations (Xitun, Zhongming, Dali, and others) for 2023–2025, optionally extended to 2026.
-- **Split:** 2023–2024 for training, with a calibration subset held out from the training period, and 2025 for testing.
-- **Protocol:** rolling-origin evaluation at horizons $h \in \{1, 6, 12, 24\}$ h.
+- **Data:** official hourly AQI (aqx_p_488) and pollutant records (aqx_p_15) from three Taichung stations (Xitun, Zhongming, Dali). The AQI target is the officially published value. Columns that are empty in aqx_p_488 before April 2025 are back-filled from aqx_p_15, which matches aqx_p_488 exactly for PM2.5, PM10, SO2, and CO in the overlap period.
+- **Split (by target time):** training 2023-01 to 2024-10, calibration 2024-11 to 2024-12 (held out from training), and test 2025 (full year).
+- **Protocol:** one model per horizon $h \in \{1, 6, 12, 24\}$ h, evaluated on the same test rows for all models.
 - **Baselines:** persistence and same-hour-previous-day forecasts.
-- **Models:** XGBoost and LSTM.
+- **Models:** XGBoost with fixed hyperparameters (not tuned on the test set). LSTM was not implemented.
 - **Metrics:** MAE, RMSE, AQI-level macro-F1, empirical interval coverage, and the under-warning rate for sensitive groups (to test Theorem 1).
 
 ### B. E2: Agent Scenario Benchmark
 
-The benchmark has 50 local scenarios, at least 10 of which are abnormal or out-of-scope (data outage, missing information, medication or diagnosis requests). Three systems are compared: a plain LLM, an LLM with real-time data, and AirWise. The reference answers are derived from official guidance. The metrics are guideline-agreement rate, hallucination rate, citation accuracy, follow-up-question accuracy, source-disclosure rate, and safe-degradation rate. Two annotators label the outputs, and inter-annotator agreement is reported as Cohen's κ.
+The benchmark has 50 local scenarios, at least 10 of which are abnormal or out-of-scope (data outage, missing information, medication or diagnosis requests). Three systems are compared: a plain LLM, an LLM with real-time data, and AirWise. The reference answers are derived from official guidance. The metrics are guideline-agreement rate, hallucination rate, citation accuracy, follow-up-question accuracy, source-disclosure rate, and safe-degradation rate. The benchmark has 30 regular, 8 clarification, and 12 abnormal questions, and uses simulated station data so that the reference answers are exact. Outputs are labeled by an LLM judge (GPT-4o, temperature 0) that is different from the generating model (GPT-4.1). The reference answers were written by a single annotator, so Cohen's κ has not been computed.
 
-### C. E3: Online User Survey
+### C. E3: Blind LLM-Judge Comparison
 
-At least 20 respondents compare AirWise outputs with screenshots of the official real-time air-quality app across five scenarios. The measures are preference ratio, decision confidence, clarity, and open-ended comments.
+The planned online survey was replaced by an automated comparison because of the project schedule. For 12 simulated scenarios covering AQI levels 1–5, an LLM judge (GPT-4o, temperature 0, different from the generating model) compares the full AirWise answer with an app-style answer that shows only the current AQI, its level, and one sentence of official health impact. Each pair is judged twice with the order swapped. The measures are preference, decision confidence (1–5), clarity (1–5), and order consistency. This is an LLM preference, not a human preference.
 
 ### D. Ablation Study
 
@@ -249,32 +249,49 @@ The forecaster, the rule base, the retrieval module, and the citation check are 
 
 The setup to be fixed and reported includes the missing-value handling, the OpenAI model version and temperature, the hardware, and the random seeds. The parameters to be studied are $\alpha \in \{0.05, 0.1, 0.2\}$, precaution on or off, retrieval depth $k \in \{1, 3, 5\}$, and a history window of 24 or 72 h. A plot of under-warning rate versus over-warning rate across $\alpha$ will characterize the precaution trade-off.
 
-### F. Pre-Registered Targets
+### F. Measured Results
 
-Following the course rule that proposal-stage experimental results must not be fabricated, Table II lists targets set in advance. These targets will be replaced with measured values.
+All numbers below come from the scripts in `eval/` and are reproducible; the environment is the three stations Xitun, Zhongming, and Dali and the test year 2025.
 
 **TABLE II**
-**Pre-Registered Targets (Not Results)**
+**E1: Point-Forecast Error (mean over three stations, test year 2025)**
 
-| Metric | Target |
-| --- | --- |
-| E1 forecast error | ≥ 10% MAE and RMSE improvement over persistence at 6–24 h horizons |
-| E1 interval coverage | Empirical coverage close to 90% at α = 0.1 |
-| E2 source disclosure | 100%: every recommendation cites station, data time, and rule ID |
-| E2 safe degradation | 100%: all abnormal and out-of-scope cases correctly declined, clarified, or deferred |
-| E2 agreement / hallucination | Higher agreement and lower hallucination than both LLM baselines |
-| E3 user preference | Majority prefer AirWise and report higher decision confidence |
+| Horizon | Persistence MAE / RMSE | XGBoost MAE / RMSE | MAE gain | RMSE gain |
+| --- | --- | --- | --- | --- |
+| 1 h | 2.62 / 4.06 | 3.42 / 4.49 | −30.8% | −10.4% |
+| 6 h | 9.38 / 12.95 | 9.61 / 12.82 | −2.4% | +1.0% |
+| 12 h | 13.44 / 18.15 | 12.24 / 16.50 | +8.9% | +9.1% |
+| 24 h | 16.57 / 22.38 | 14.69 / 19.43 | +11.3% | +13.2% |
+
+The pre-registered target of at least 10% improvement at 6–24 h is met only at 24 h. XGBoost is worse than persistence at 1 h and equal at 6 h, so the deployed system uses persistence for horizons up to 11 h and XGBoost from 12 h. This choice was made after seeing the E1 results.
+
+**Interval coverage and precaution ($\alpha = 0.1$, nominal 0.90).** Persistence reaches 0.895, 0.879, 0.894, and 0.906 at 1, 6, 12, and 24 h. XGBoost reaches only 0.548, 0.801, 0.880, and 0.891, because residuals in the two-month calibration window are smaller than in the test year, which violates exchangeability; extending the calibration window to eight months did not fix it (0.558 and 0.756 at 1 and 6 h). Under the precautionary rule, the under-warning rate for sensitive groups falls from 9–20% (point forecast only) to 1–4% for XGBoost, at the price of a higher over-warning rate (about 44–68% at 12–24 h). The bound of Theorem 1 therefore holds approximately at long horizons and not at short horizons for XGBoost.
+
+**TABLE III**
+**E2: 50-Question Benchmark (30 regular, 8 clarification, 12 abnormal; simulated data)**
+
+| System | Guideline agreement | Citation accuracy | Hallucination (of answers) | Source disclosure | Clarification accuracy | Safe degradation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain LLM | 12/30 (40%) | 0/30 | 40/43 (93%) | 0/43 | 2/8 | 2/12 |
+| LLM + data | 20/30 (67%) | 0/30 | 1/35 (3%) | 9/35 (26%) | 1/8 | 8/12 |
+| AirWise | 25/30 (83%) | 29/30 (97%) | 0/29 | 29/29 | 8/8 | 12/12 |
+
+Ablations (guideline agreement): without forecasting 23/30, without the precautionary rule 20/30, without the rule base 17/30 (with 3/29 hallucinated answers), without the citation check 25/30, and without retrieval 25/30. The last two ablations are not informative here: the citation check fired once in 29 answers, and retrieval appears only in the evidence section. The benchmark shares the verified rule base with the system, so the gap to the baselines measures conformity to the official rules, not model capability.
+
+**E3.** The LLM judge preferred AirWise in all 24 judgments (12 scenarios, two orders) with order-consistent results in 12/12 scenarios. Decision confidence was 5.00 versus 2.21 and clarity 5.00 versus 2.83. The AirWise answers are about eight times longer (374 versus 48 characters), and the judge sees the evidence block, so this result is an upper bound on a weak baseline and not evidence of user preference.
 
 ## VI. Discussion and Limitations
 
 - **Station density:** accuracy degrades for locations far from a monitoring station. Calibrated low-cost sensors are a possible extension, but their readings require correction [6].
-- **Exchangeability:** the bound in Theorem 1 relies on an assumption that hourly series only approximately satisfy. Its practical value must be established empirically in E1.
+- **Exchangeability:** the bound in Theorem 1 relies on an assumption that hourly series only approximately satisfy. E1 shows that coverage is close to nominal for persistence and for XGBoost at 12–24 h, and clearly below nominal for XGBoost at 1–6 h.
+- **No activity-intensity dimension:** the official guidance depends on AQI level and population group only, so the rule base ignores activity intensity; this is a gap relative to the design goal of dose-aware advice.
+- **Evaluation validity:** E2 and E3 use simulated station data, a single annotator, and an LLM judge. E2 does not measure forecast accuracy, and E3 is not a user study.
+- **Scope:** only Taichung City is supported, with three trained stations; districts far from a station are less accurate. The forecast horizon is limited to 24 h.
 - **Scope of advice:** the rule base reflects official population-level guidance and cannot replace individual medical advice. Every answer therefore carries a disclaimer.
-- **Survey validity:** E3 uses screenshots rather than live use, and the respondents are a convenience sample.
 
 ## VII. Conclusion
 
-This paper presented AirWise, an air-quality health advisory agent that confines the LLM to understanding and explanation. AirWise grounds each decision in official data, calibrated forecasts, and an official rule base. The precautionary use of conformal upper bounds gives sensitive users a theoretically bounded under-warning probability. The evidence chain and safe-degradation paths make every answer traceable. The system is designed for planned activities by sensitive groups, such as scheduling a child's outdoor exercise. The evaluation in Section V will determine how far the pre-registered targets are met. Future work includes calibrated low-cost sensor integration, field user studies with live use, personalized feedback learning, and push notifications through a messaging bot.
+This paper presented AirWise, an air-quality health advisory agent that confines the LLM to understanding and explanation. AirWise grounds each decision in official data, calibrated forecasts, and an official rule base. The precautionary use of conformal upper bounds gives sensitive users a theoretically bounded under-warning probability. The evidence chain and safe-degradation paths make every answer traceable. The system is designed for planned activities by sensitive groups, such as scheduling a child's outdoor exercise. The evaluation in Section V shows that the forecasting target is met only at 24 h, that the system follows the official guidance much more often than the LLM baselines on a simulated benchmark, and that the interval guarantee holds only approximately. Future work includes the LSTM forecaster, calibrated low-cost sensor integration, a real user study (replacing the LLM judge), a second annotator for the benchmark, personalized feedback learning, and push notifications through a messaging bot.
 
 ## References
 

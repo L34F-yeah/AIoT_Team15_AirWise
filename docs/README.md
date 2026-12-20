@@ -29,5 +29,7 @@
 | --- | --- | --- |
 | [AirWise_IEEE_Transactions_draft.md](paper/AirWise_IEEE_Transactions_draft.md) | 依上述文件整理的 IEEE Transactions 格式英文論文草稿（Abstract、Index Terms、I–VII 章、參考文獻） | 期末報告、投稿草稿 |
 
-> 注意：兩份文件中的數值（如 PJ 的 ŷ = 98、q = 15）是示意值，不是實驗結果；
+> 注意：`research/` 的 PDF 與 `proposal/` 的 PDF 是提案階段版本，未隨實測更新（E3 仍寫線上問卷、成果為預期目標）；
+> 最新結果以論文草稿、`DESIGN.md` §11 與 README 為準，Markdown 版研究論述已加上實測對照表。
+> 兩份文件中的數值（如 PJ 的 ŷ = 98、q = 15）是示意值，不是實驗結果；
 > 標「原研究」的參考文獻為新聞轉述，正式引用前要改引期刊原文。
