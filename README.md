@@ -113,7 +113,7 @@ AIoT_Team15_AirWise/
 
 ## Demo
 
-（期末補上 YouTube 影片連結與截圖；簡報與影片大綱見 [docs/presentation/](docs/presentation/)）
+（期末補上 YouTube 影片連結與截圖；簡報（pptx）與影片大綱見 [docs/presentation/](docs/presentation/)）
 
 ## 免責聲明
 
