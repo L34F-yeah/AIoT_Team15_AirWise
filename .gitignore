@@ -8,3 +8,6 @@ data/raw/
 data/models/
 data/rag/
 demo/out/
+
+# Office 暫存鎖定檔
+~$*
