@@ -204,8 +204,10 @@ def live_refuse(page, pace):
     page.get_by_text("超出 AirWise 的範圍").wait_for(timeout=60000)
     pace.hold_until(0.50)
     _ask(page, "明天早上 7 點想在板橋區慢跑，可以嗎？")
-    page.get_by_text("目前只支援臺中市").last.wait_for(timeout=60000)
-    pace.hold_until(0.97)
+    # 側邊欄本來就有「目前只支援臺中市」，不能拿來判斷；改等回覆裡才有的「無法辨識」
+    page.locator('[data-testid="stChatMessage"]').get_by_text("無法辨識").last.wait_for(timeout=60000)
+    _scroll(page)
+    time.sleep(5)  # 回覆出現後停 5 秒，讓觀眾讀完
 
 
 LIVE = {"q001": live_q001, "student": live_student, "clarify": live_clarify, "refuse": live_refuse}
