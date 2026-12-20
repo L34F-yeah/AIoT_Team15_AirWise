@@ -28,10 +28,11 @@
 
 | 項目 | 狀態 | 說明 |
 | --- | --- | --- |
-| 論文草稿含實測結果 | ⚠️ | 作者姓名未填；† 參考文獻需改引期刊原文 |
+| 論文（會議格式） | ⚠️ | 已排成雙欄 PDF／Word（6 頁，`docs/paper/`），作者已填（中文姓名，英文拼音待確認）；參考文獻 [2][3][9] 已改為原始期刊，[4]–[7]、[12] 為新聞報導（找不到官方原文，已於文中註明）；未取得 ICEIB 官方範本與頁數規定 |
 | 簡報 > 20 頁 | ⚠️ | 已產生 24 頁 `AirWise_期末簡報.pptx`（含 E1/E2 原生圖表與講稿備註）；第 12、13 頁需貼 Streamlit 截圖，第 24 頁需填影片連結與分工 |
-| Demo 影片 > 10 分鐘 | ⚠️ | 已自動產生約 14.5 分鐘版本（`demo/`，AI 旁白、介面用模擬資料）；需檢查後上傳，並把連結填入簡報第 25 頁與 README「Demo」 |
-| Streamlit 截圖 | ⬜ | 簡報與 README 用，需實際操作介面截圖 |
+| Demo 影片 > 10 分鐘 | ⚠️ | 已自動產生約 14.5 分鐘版本（`demo/`，AI 旁白、介面用模擬資料）；已上傳 YouTube（https://youtu.be/iahm949IlNc），README「Demo」與 demo site 已填連結；簡報第 25 頁需自行填入 |
+| Streamlit 截圖 | ✅ | `docs/assets/shot_*.png`（示範模式），README 與 demo site 已使用 |
+| GitHub demo site | ⚠️ | `docs/index.html` 已 push；需在 repo Settings → Pages 啟用（Branch: main、資料夾 /docs） |
 
 ## 最後一步（繳交當天）
 

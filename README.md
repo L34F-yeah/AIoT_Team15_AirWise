@@ -91,7 +91,7 @@ E2/E3 使用模擬情境與 LLM 評審、標準答案為單一標註者（未計
 | [DESIGN.md](DESIGN.md) | 系統設計文件：架構、資料、實作對照、實測結果（§11）與限制；以此為準 |
 | [期末簡報（pptx）](docs/presentation/AirWise_期末簡報.pptx) | 24 頁簡報（含 E1/E2 圖表與講稿備註）；大綱、Demo 影片腳本、繳交檢查表也在 [docs/presentation/](docs/presentation/) |
 | [期末專題提案（PDF）](docs/proposal/AirWise_期末專題提案_Proposal.pdf) | 第 15 組提案正式版（提案階段版本，E3 仍寫線上問卷、成果為預期目標，與最終實作的差異見 DESIGN.md）：Introduction、Related Work、Deep Research、架構、流程、Algorithm 1、評估計畫、時程；[LaTeX 原始檔](docs/proposal/AirWise_期末專題提案_Proposal.tex)以 XeLaTeX 編譯 |
-| [論文草稿（IEEE Transactions 格式）](docs/paper/AirWise_IEEE_Transactions_draft.md) | 英文論文：Abstract、Index Terms、方法公式與定理、實驗設計、參考文獻（含實測結果與限制；LSTM 未實作） |
+| [論文（會議雙欄格式 PDF）](docs/paper/AirWise_conference_paper.pdf) | 6 頁 IEEE 會議風格排版（另有 [Word 檔](docs/paper/AirWise_conference_paper.docx)、[Markdown 原稿](docs/paper/AirWise_IEEE_Transactions_draft.md)，由 `docs/paper/build_docx.py` 產生）；英文論文：Abstract、Index Terms、方法公式與定理、實驗設計、參考文獻（含實測結果與限制；LSTM 未實作） |
 | [研究論述](docs/research/AirWise_研究論述_證據預期貢獻與摘要.pdf) | A–F 研究故事與證據、五項預期貢獻、學術價值、專業摘要（PDF 為提案階段版本；[Markdown 版](docs/research/AirWise_研究論述_證據預期貢獻與摘要.md)已加上實測對照表） |
 | [A–Z SOP 專題解析](docs/az-sop-review/AirWise_AZ_SOP_專題解析.pdf) | 依規範與 A–Z SOP 逐項檢核缺口與補強清單 |
 | [A–Z 專題解析資訊圖表](docs/az-sop-review/AirWise_AZ_專題解析資訊圖表.pdf) | 上一份的一頁圖表版 |
@@ -120,7 +120,10 @@ AIoT_Team15_AirWise/
 
 ## Demo
 
-（期末補上 YouTube 影片連結與截圖；簡報（pptx）與影片大綱見 [docs/presentation/](docs/presentation/)）
+- Demo 影片（YouTube，約 14.5 分鐘）：https://youtu.be/iahm949IlNc ——旁白為 AI 語音，介面示範段落使用模擬測站資料。
+- Demo site（GitHub Pages，需在 repo Settings → Pages 啟用 `main` 分支的 `/docs`）：https://l34f-yeah.github.io/AIoT_Team15_AirWise/
+- 介面截圖：[回答](docs/assets/shot_answer.png)、[Evidence](docs/assets/shot_evidence.png)、[拒答](docs/assets/shot_refuse.png)
+- 簡報（pptx）與影片大綱見 [docs/presentation/](docs/presentation/)；影片產生流程見 [demo/README.md](demo/README.md)。
 
 ## 免責聲明
 

@@ -27,7 +27,7 @@
 
 | 檔案 | 內容 | 用在哪裡 |
 | --- | --- | --- |
-| [AirWise_IEEE_Transactions_draft.md](paper/AirWise_IEEE_Transactions_draft.md) | 依上述文件整理的 IEEE Transactions 格式英文論文草稿（Abstract、Index Terms、I–VII 章、參考文獻） | 期末報告、投稿草稿 |
+| [AirWise_conference_paper.pdf](paper/AirWise_conference_paper.pdf) | 會議雙欄格式論文（由 Markdown 原稿 [AirWise_IEEE_Transactions_draft.md](paper/AirWise_IEEE_Transactions_draft.md) 經 `paper/build_docx.py` 產生 .docx 與 PDF）；英文論文草稿（Abstract、Index Terms、I–VII 章、參考文獻） | 期末報告、投稿草稿 |
 
 > 注意：`research/` 的 PDF 與 `proposal/` 的 PDF 是提案階段版本，未隨實測更新（E3 仍寫線上問卷、成果為預期目標）；
 > 最新結果以論文草稿、`DESIGN.md` §11 與 README 為準，Markdown 版研究論述已加上實測對照表。

@@ -1,8 +1,10 @@
 # AirWise: A Rule-Grounded, Tool-Oriented LLM Agent for Personalized Air-Quality Health Advice with Conformal Precautionary Decisions
 
-**AIoT Final Project, Team 15**
+**葉冠廷 (7115056009)、張家誠 (7115056212)、陳泳碩 (7115056010)、張嘉晏 (7115056039)**
 
-*Manuscript draft, December 2026. Section V-F reports measured results from the implemented system (scripts under `eval/`, outputs under `eval/results/`). The pre-registered targets from the proposal stage are listed alongside the measurements. Differences between the proposal and the implementation are stated in Sections V and VI.*
+*AIoT Final Project, Team 15*
+
+*Conference-style draft, December 2026. Section V-F reports measured results from the implemented system (scripts under `eval/`, outputs under `eval/results/`). Differences between the proposal and the implementation are stated in Sections V and VI.*
 
 ---
 
@@ -24,7 +26,7 @@ These two trends interact. A cohort study of 1.5 million adults led by National 
 
 1. **Real-time display systems** (official monitoring networks and AQI apps) provide trustworthy and widely available data. However, they show only current values, ignore individual sensitivity, and do not look ahead.
 2. **Statistical and deep-learning forecasters**, including recent Transformer and iTransformer models for PM2.5 in Taiwan [13], [14], predict future concentrations. However, they output numbers only and do not produce health advice.
-3. **LLM-based query and summarization agents** offer natural-language interaction. However, LLMs are unreliable in health settings: six models tested on 300 clinical scenarios hallucinated in 50–82% of cases, with a mean of 44% remaining after mitigation prompts [8]. Five popular chatbots gave problematic answers to 50% of health questions, with an average reference completeness of only 40% [9].
+3. **LLM-based query and summarization agents** offer natural-language interaction. However, LLMs are unreliable in health settings: six models tested on 300 clinical scenarios hallucinated in 50–82% of cases, with a mean of 44% remaining after mitigation prompts [8]. Five popular chatbots gave problematic answers to 50% of health questions, with a median reference completeness of only 40% [9].
 4. **Retrieval-augmented and tool-using domain agents** for environmental science [10], [11] ground answers in documents and data and reduce hallucination. However, they target experts or specific analysis tasks and do not combine short-term forecasting with individual sensitivity and official health rules.
 
 The *key point* of this work is to constrain the LLM through architecture rather than prompting. The LLM only understands the query and explains the result. The decision is delegated to verifiable forecasting models and rules, and forecast uncertainty is converted into a conservative decision with a provable bound. The contributions of this paper are as follows.
@@ -239,7 +241,7 @@ The benchmark has 50 local scenarios, at least 10 of which are abnormal or out-o
 
 ### C. E3: Blind LLM-Judge Comparison
 
-The planned online survey was replaced by an automated comparison because of the project schedule. For 12 simulated scenarios covering AQI levels 1–5, an LLM judge (GPT-4o, temperature 0, different from the generating model) compares the full AirWise answer with an app-style answer that shows only the current AQI, its level, and one sentence of official health impact. Each pair is judged twice with the order swapped. The measures are preference, decision confidence (1–5), clarity (1–5), and order consistency. This is an LLM preference, not a human preference.
+The planned online survey was replaced by an automated comparison because of the project schedule. For 12 simulated scenarios covering AQI levels 1–5, an LLM judge (GPT-4.1, temperature 0) that is different from the generating model (GPT-4.1-mini) compares the full AirWise answer with an app-style answer that shows only the current AQI, its level, and one sentence of official health impact. Each pair is judged twice with the order swapped. The measures are preference, decision confidence (1–5), clarity (1–5), and order consistency. This is an LLM preference, not a human preference.
 
 ### D. Ablation Study
 
@@ -266,6 +268,8 @@ All numbers below come from the scripts in `eval/` and are reproducible; the env
 The pre-registered target of at least 10% improvement at 6–24 h is met only at 24 h. XGBoost is worse than persistence at 1 h and equal at 6 h, so the deployed system uses persistence for horizons up to 11 h and XGBoost from 12 h. This choice was made after seeing the E1 results.
 
 **Interval coverage and precaution ($\alpha = 0.1$, nominal 0.90).** Persistence reaches 0.895, 0.879, 0.894, and 0.906 at 1, 6, 12, and 24 h. XGBoost reaches only 0.548, 0.801, 0.880, and 0.891, because residuals in the two-month calibration window are smaller than in the test year, which violates exchangeability; extending the calibration window to eight months did not fix it (0.558 and 0.756 at 1 and 6 h). Under the precautionary rule, the under-warning rate for sensitive groups falls from 9–20% (point forecast only) to 1–4% for XGBoost, at the price of a higher over-warning rate (about 44–68% at 12–24 h). The bound of Theorem 1 therefore holds approximately at long horizons and not at short horizons for XGBoost.
+
+*Note on timing.* After the E2 and E3 runs, two defects in the alternative-slot search and the citation check were fixed (the search now covers all daytime slots in the next 12 h, and the check accepts the rule identifiers of alternative slots). Re-running only the AirWise system on E2 reproduced the metrics in Table III exactly; the baselines, ablations, and E3 were not re-run.
 
 **TABLE III**
 **E2: 50-Question Benchmark (30 regular, 8 clarification, 12 abnormal; simulated data)**
@@ -295,31 +299,31 @@ This paper presented AirWise, an air-quality health advisory agent that confines
 
 ## References
 
-> References marked † were obtained through news coverage. They must be replaced with the original journal articles before formal submission.
+> References [4]–[7] and [12] are news reports of official statistics and announcements; the corresponding official releases could not be located and are cited as reported.
 
 [1] Health Effects Institute, "State of Global Air 2025," Boston, MA, USA, 2025.
 
-[2] † Ku, Steptoe, and Zaninotto, *BMC Medicine*, 2025, as reported in "Air pollution may reduce health benefits of exercise," *UCL News*, Nov. 2025.
+[2] P.-W. Ku, A. Steptoe, M. Hamer, G. Zaninotto, E. Stamatakis, *et al.*, "Does ambient PM2.5 reduce the protective association of leisure-time physical activity with mortality? A systematic review, meta-analysis and individual-level pooled analysis of cohort studies involving 1.5 million adults," *BMC Med.*, 2025, PMID: 41310726.
 
-[3] † "How bad air quality slows down marathon runners," *Scientific American* (original study in *Sports Medicine*).
+[3] Fleury *et al.*, "Running on fumes: an analysis of fine particulate matter's impact on finish times in nine major US marathons, 2003–2019," *Sports Med.*, vol. 55, no. 6, 2025.
 
-[4] † "運動部 2025 年運動現況調查" [2025 National Sports Survey by the Ministry of Sports], *PTS News Network*, Dec. 23, 2025.
+[4] "運動部 2025 年運動現況調查" [2025 National Sports Survey by the Ministry of Sports], *PTS News Network*, Dec. 23, 2025.
 
-[5] † "除夕東北季風增強挾境外污染物南下 全台空品亮橙燈" [Northeast monsoon brings transboundary pollution; orange air-quality alert nationwide on Lunar New Year's Eve], *United Daily News*, Feb. 12, 2026.
+[5] "除夕東北季風增強挾境外污染物南下 全台空品亮橙燈" [Northeast monsoon brings transboundary pollution; orange air-quality alert nationwide on Lunar New Year's Eve], *United Daily News*, Feb. 12, 2026.
 
-[6] † "環境部：國外報告空品排名定義遭誤解 台灣空氣品質全球排名進步中" [Ministry of Environment: Foreign report's air-quality ranking misinterpreted; Taiwan improving globally], *Economic Daily News*, Mar. 25, 2026.
+[6] "環境部：國外報告空品排名定義遭誤解 台灣空氣品質全球排名進步中" [Ministry of Environment: Foreign report's air-quality ranking misinterpreted; Taiwan improving globally], *Economic Daily News*, Mar. 25, 2026.
 
-[7] † "回顧 2025 空品監測 環境部：PM2.5 持續改善" [2025 air-quality monitoring review: PM2.5 continues to improve], *United Daily News*, Dec. 31, 2025.
+[7] "回顧 2025 空品監測 環境部：PM2.5 持續改善" [2025 air-quality monitoring review: PM2.5 continues to improve], *United Daily News*, Dec. 31, 2025.
 
 [8] M. Omar *et al.*, "Multi-model assurance analysis showing large language models are highly vulnerable to adversarial hallucination attacks during clinical decision support," *Commun. Med.*, vol. 5, Art. no. 330, 2025, doi: 10.1038/s43856-025-01021-3.
 
-[9] † "Substantial amount of medical information provided by popular chatbots inaccurate and incomplete," *BMJ Future Health*, May 15, 2026 (original study in *BMJ Open*).
+[9] Tiller *et al.*, "Generative artificial intelligence-driven chatbots and medical misinformation: an accuracy, referencing and readability audit," *BMJ Open*, 2026, doi: 10.1136/bmjopen-2025-112695.
 
 [10] "Emission-GPT: A domain-specific language model agent for knowledge retrieval, emission inventory and data analysis," arXiv:2510.02359, 2025.
 
 [11] "TianJi-Environ: An autonomous AI scientist for atmospheric environmental research," arXiv:2606.07697, 2026.
 
-[12] † "環境部明年起啟動 PM0.1 超細懸浮微粒監測" [Ministry of Environment to launch PM0.1 ultrafine particle monitoring next year], *United Daily News*, Dec. 31, 2025.
+[12] "環境部明年起啟動 PM0.1 超細懸浮微粒監測" [Ministry of Environment to launch PM0.1 ultrafine particle monitoring next year], *United Daily News*, Dec. 31, 2025.
 
 [13] P.-Y. Kow and P.-E. Kow, "Transformers for air quality: Enhancing PM2.5 modelling with deep attention mechanisms," in *Proc. EGU General Assembly*, 2026, Abstract EGU26-1459.
 
